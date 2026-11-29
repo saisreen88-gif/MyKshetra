@@ -1108,67 +1108,69 @@ def dashboard_village_risk(district: str):
         # Get the latest observation and prediction
         # for every field in each village
         cursor.execute("""
+    SELECT
+        d.district_name,
+        v.village_id,
+        v.village_name,
+
+        COUNT(DISTINCT f.field_id) AS total_fields,
+
+        COUNT(DISTINCT CASE
+            WHEN p.predicted_risk = 'High'
+            THEN f.field_id
+        END) AS high_risk,
+
+        COUNT(DISTINCT CASE
+            WHEN p.predicted_risk = 'Medium'
+            THEN f.field_id
+        END) AS medium_risk,
+
+        COUNT(DISTINCT CASE
+            WHEN p.predicted_risk = 'Low'
+            THEN f.field_id
+        END) AS low_risk
+
+    FROM Districts d
+
+    JOIN Villages v
+        ON d.district_id = v.district_id
+
+    LEFT JOIN Fields f
+        ON v.village_id = f.village_id
+
+    LEFT JOIN (
+        SELECT
+            fo.field_id,
+            MAX(fo.observation_id) AS observation_id
+        FROM Field_Observations fo
+
+        JOIN (
             SELECT
-                d.district_name,
-                v.village_id,
-                v.village_name,
+                field_id,
+                MAX(observed_at) AS latest_time
+            FROM Field_Observations
+            GROUP BY field_id
+        ) latest
+            ON fo.field_id = latest.field_id
+            AND fo.observed_at = latest.latest_time
 
-                COUNT(DISTINCT f.field_id)
-                    AS total_fields,
+        GROUP BY fo.field_id
+    ) latest_o
+        ON latest_o.field_id = f.field_id
 
-                COUNT(DISTINCT CASE
-                    WHEN p.predicted_risk = 'High'
-                    THEN f.field_id
-                END) AS high_risk,
+    LEFT JOIN Predictions p
+        ON p.observation_id = latest_o.observation_id
 
-                COUNT(DISTINCT CASE
-                    WHEN p.predicted_risk = 'Medium'
-                    THEN f.field_id
-                END) AS medium_risk,
+    WHERE d.district_id = %s
 
-                COUNT(DISTINCT CASE
-                    WHEN p.predicted_risk = 'Low'
-                    THEN f.field_id
-                END) AS low_risk
+    GROUP BY
+        d.district_id,
+        d.district_name,
+        v.village_id,
+        v.village_name
 
-            FROM Districts d
-
-            JOIN Villages v
-                ON d.district_id = v.district_id
-
-            LEFT JOIN Fields f
-                ON v.village_id = f.village_id
-
-            LEFT JOIN Field_Observations o
-                ON o.field_id = f.field_id
-
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM Field_Observations newer
-                    WHERE newer.field_id = o.field_id
-                    AND (
-                        newer.observed_at > o.observed_at
-                        OR (
-                            newer.observed_at = o.observed_at
-                            AND newer.observation_id > o.observation_id
-                        )
-                    )
-                )
-
-            LEFT JOIN Predictions p
-                ON p.observation_id = o.observation_id
-
-            WHERE d.district_id = %s
-
-            GROUP BY
-                d.district_id,
-                d.district_name,
-                v.village_id,
-                v.village_name
-
-            ORDER BY v.village_id
-        """, (district_record["district_id"],))
-
+    ORDER BY v.village_id
+""", (district_record["district_id"],))
         records = cursor.fetchall()
 
         return {
