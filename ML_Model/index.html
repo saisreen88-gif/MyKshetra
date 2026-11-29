@@ -1,0 +1,339 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KSHETRA - Irrigation Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="dashboard">
+
+<!-- HEADER -->
+
+<header>
+    <div class="logo">
+        <h1>🌱 KSHETRA</h1>
+        <p>Crop Stress Prediction & Irrigation Prioritization</p>
+    </div>
+
+    <div class="location-box">
+        <span>📍</span>
+        <div>
+            <small>Current Location</small>
+            <br>
+            <input id="locationInput" value="Hyderabad, Telangana">
+        </div>
+        <button onclick="useCurrentLocation()">◎ Use My Location</button>
+    </div>
+
+
+    <div class="updated">
+    <span>
+        📅 Last Updated:
+        <strong id="lastUpdatedTime">Not updated yet</strong>
+    </span>
+
+    <button class="refresh-btn" onclick="refreshDashboard()">⟳</button>
+</div>
+</header>
+
+<!-- SUMMARY -->
+
+<section class="section summary">
+
+    <div class="summary-card total">
+        <div class="symbol">🌾</div>
+        <div>
+            <h3>Total Fields</h3>
+            <h1 id="summaryTotalFields">—</h1>
+        </div>
+    </div>
+
+    <div class="summary-card high-card">
+        <div class="symbol">⚠️</div>
+        <div>
+            <h3>High Risk</h3>
+            <h1 class="red" id="summaryHighRisk">—</h1>
+        </div>
+    </div>
+
+    <div class="summary-card medium-card">
+        <div class="symbol">⚠️</div>
+        <div>
+            <h3>Medium Risk</h3>
+            <h1 class="orange" id="summaryMediumRisk">—</h1>
+        </div>
+    </div>
+
+    <div class="summary-card low-card">
+        <div class="symbol">🌱</div>
+        <div>
+            <h3>Low Risk</h3>
+            <h1 class="green" id="summaryLowRisk">—</h1>
+        </div>
+    </div>
+
+</section>
+
+<!-- ANALYTICS -->
+
+<section class="section analytics">
+    
+    <!-- VILLAGE-WISE RISK DISTRIBUTION -->
+
+    <div class="panel">
+        <h3 class="panel-title">🏘️ Village-wise Risk Distribution</h3>
+
+        <div class="village-risk-controls">
+            <small id="villageDistrictLabel">District: Hyderabad</small>
+            <select id="districtSelect" aria-label="Select district"
+            onchange="changeDistrict(this.value)">
+                <option value="Hyderabad">Hyderabad</option>
+                <option value="Rangareddy">Rangareddy</option>
+            </select>
+        </div>
+
+        <div class="village-legend">
+    <span><b style="color:#e53935">■</b> High</span>
+    <span><b style="color:#f4b400">■</b> Medium</span>
+    <span><b style="color:#18834b">■</b> Low</span>
+</div>
+
+        <div id="villageRiskChart" class="village-risk-list" aria-live="polite">
+            <p class="village-status loading">Loading village risk data...</p>
+        </div>
+        <p id="villageRiskStatus" class="village-status" role="status"></p>
+    </div>
+
+    <!-- SOIL MOISTURE -->
+
+<div class="panel">
+    <h3 class="panel-title">💧 Soil Moisture Overview</h3>
+
+    <div class="moisture-main">
+        <div>
+            <div class="moisture-value" id="averageMoisture">—</div>
+            <small>Avg Soil Moisture</small>
+        </div>
+    </div>
+
+    <div id="moistureTrend" class="moisture-chart">
+        Loading moisture trend...
+    </div>
+
+    <p id="moistureStatus" class="moisture-status"></p>
+</div>
+
+    
+<!-- WEATHER -->
+
+<div class="panel">
+    <h3 class="panel-title">🌤️ Weather & Drought Indicator</h3>
+
+    <div class="drought">
+        <span style="font-size:30px">🌡️</span>
+        <div>
+            <b id="weatherTemperature">— °C</b>
+            <p id="weatherLocation">Loading weather...</p>
+        </div>
+    </div>
+
+    <div class="forecast">
+
+        <div>
+            <b>Humidity</b>
+            <p id="weatherHumidity">— %</p>
+        </div>
+
+        <div>
+            <b>Last 7 Days</b>
+            <p id="weatherRainfall">— mm</p>
+            <p>Rainfall</p>
+        </div>
+
+        <div>
+            <b>Next 3 Days</b>
+            <p id="weatherForecast">— mm</p>
+            <p>Forecast Rainfall</p>
+        </div>
+
+    </div>
+
+    <p id="weatherStatus" class="moisture-status"></p>
+</div>
+
+</section>
+
+<!-- WATER AVAILABILITY -->
+
+<section class="section water-panel">
+
+    <div class="water-heading">
+        <h3 class="section-heading" style="margin:0">
+            💧 Water Availability Overview
+        </h3>
+
+        <span id="waterDistrictLabel" class="water-district">
+            District: Hyderabad
+        </span>
+    </div>
+
+    <div class="water-content">
+
+        <!-- TOTAL AVAILABLE WATER -->
+
+        <div class="water-item">
+
+            <div class="water-label">
+                <span class="water-icon">💧</span>
+                <b>Total Available Water</b>
+            </div>
+
+            <h1 class="water-value" id="totalAvailableWater">
+                —
+            </h1>
+
+            <p class="water-unit">
+                Kilolitres (KL) across all fields
+            </p>
+
+        </div>
+
+        <!-- AVERAGE WATER -->
+
+        <div class="water-item">
+
+            <div class="water-label">
+                <span class="water-icon">📊</span>
+                <b>Average Water per Field</b>
+            </div>
+
+            <h1 class="water-value" id="averageWaterPerField">
+                —
+            </h1>
+
+            <p class="water-unit">
+                Kilolitres (KL) per field
+            </p>
+
+        </div>
+
+        <!-- FIELD COVERAGE -->
+
+        <div class="water-item water-info-card">
+
+            <div class="water-info-icon">💧</div>
+
+            <div class="water-info-text">
+                <h4>Water Monitoring</h4>
+                <p>
+                    Water figures are based on recorded field data.
+                    Monitor high-risk fields to guide irrigation priorities.
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+
+    <p class="water-status" id="waterAvailabilityStatus">
+        Loading water availability data...
+    </p>
+
+</section>
+
+
+<!-- FIELD TABLE -->
+
+<section class="table-panel">
+
+    <div class="table-heading">
+
+        <h3 class="section-heading" style="margin:0">
+            🚜 Field Predictions & Irrigation Priorities
+        </h3>
+
+        <div class="filters">
+
+            <input
+                type="text"
+                id="searchField"
+                placeholder="🔍 Search fields..."
+                oninput="filterFields()">
+
+            <select id="cropFilter" onchange="filterFields()">
+                <option value="all">All Crops</option>
+            </select>
+
+            <select id="riskFilter" onchange="filterFields()">
+                <option value="all">All Risk Levels</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+            </select>
+
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Field ID</th>
+                    <th>Crop Type</th>
+                    <th>Area (Acres)</th>
+                    <th>Soil Moisture (%)</th>
+                    <th>Temperature (°C)</th>
+                    <th>Water Available (KL)</th>
+                    <th>Predicted Risk</th>
+                    <th>Priority</th>
+                    <th>Risk Change</th>
+                    <th>Last Updated</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="fieldTable">
+                <tr>
+                    <td colspan="11" style="text-align:center;padding:20px;">
+                        Loading field records...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <!-- TABLE PAGINATION -->
+
+<div class="pagination">
+
+    <div class="pagination-info" id="paginationInfo">
+        Showing 0–0 of 0 fields
+    </div>
+
+    <div class="pagination-controls" id="paginationControls">
+    </div>
+
+</div>
+</section>
+
+<footer>
+    KSHETRA | Crop Stress Prediction & Irrigation Prioritization System
+</footer>
+
+</div>
+
+<!-- FIELD DETAILS MODAL -->
+
+<div class="modal" id="fieldModal">
+    <div class="modal-content">
+        <button class="close-btn" onclick="closeModal()">✕ Close</button>
+        <h2>Field Details</h2>
+        <div id="fieldDetails"></div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
