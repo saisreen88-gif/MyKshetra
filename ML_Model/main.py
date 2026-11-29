@@ -657,46 +657,54 @@ def dashboard_water_availability(district: str):
         total_capacity = district_record["total_water_capacity_kl"]
 
         # Get latest water availability for each field
-        cursor.execute("""
+       cursor.execute("""
+    SELECT
+        COUNT(DISTINCT f.field_id) AS total_fields,
+
+        COUNT(DISTINCT CASE
+            WHEN o.water_available_kl IS NOT NULL
+            THEN f.field_id
+        END) AS fields_with_water_data,
+
+        ROUND(SUM(o.water_available_kl), 2)
+            AS total_available_water_kl,
+
+        ROUND(AVG(o.water_available_kl), 2)
+            AS average_water_per_field_kl
+
+    FROM Villages v
+
+    JOIN Fields f
+        ON f.village_id = v.village_id
+
+    LEFT JOIN (
+        SELECT
+            fo.field_id,
+            MAX(fo.observation_id) AS observation_id
+
+        FROM Field_Observations fo
+
+        JOIN (
             SELECT
-    COUNT(DISTINCT f.field_id) AS total_fields,
+                field_id,
+                MAX(observed_at) AS latest_time
+            FROM Field_Observations
+            GROUP BY field_id
+        ) latest
 
-    COUNT(DISTINCT CASE
-        WHEN o.water_available_kl IS NOT NULL
-        THEN f.field_id
-    END) AS fields_with_water_data,
+            ON fo.field_id = latest.field_id
+            AND fo.observed_at = latest.latest_time
 
-    ROUND(
-        SUM(o.water_available_kl), 2
-    ) AS total_available_water_kl,
+        GROUP BY fo.field_id
+    ) latest_o
 
-    ROUND(
-        AVG(o.water_available_kl), 2
-    ) AS average_water_per_field_kl
+        ON latest_o.field_id = f.field_id
 
-FROM Villages v
+    LEFT JOIN Field_Observations o
+        ON o.observation_id = latest_o.observation_id
 
-JOIN Fields f
-    ON f.village_id = v.village_id
-
-LEFT JOIN Field_Observations o
-    ON o.field_id = f.field_id
-
-    AND NOT EXISTS (
-        SELECT 1
-        FROM Field_Observations newer
-        WHERE newer.field_id = o.field_id
-        AND (
-            newer.observed_at > o.observed_at
-            OR (
-                newer.observed_at = o.observed_at
-                AND newer.observation_id > o.observation_id
-            )
-        )
-    )
-
-WHERE v.district_id = %s
-        """, (district_id,))
+    WHERE v.district_id = %s
+""", (district_id,))
 
         result = cursor.fetchone()
 
