@@ -657,7 +657,7 @@ def dashboard_water_availability(district: str):
         total_capacity = district_record["total_water_capacity_kl"]
 
         # Get latest water availability for each field
-              cursor.execute("""
+        cursor.execute("""
             WITH RankedObservations AS (
                 SELECT
                     observation_id,
