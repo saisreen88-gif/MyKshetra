@@ -1602,8 +1602,7 @@ function closeAuthModal() {
 
 
 // TEMPORARY FORM HANDLING
-
-const API_BASE = "const API_BASE = "https://mykshetra.onrender.com";";
+const API_BASE = "https://mykshetra.onrender.com";
 
 document.getElementById("authForm").addEventListener("submit", async function(event) {
     event.preventDefault();
