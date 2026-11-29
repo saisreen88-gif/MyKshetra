@@ -705,7 +705,6 @@ def dashboard_water_availability(district: str):
 
     WHERE v.district_id = %s
 """, (district_id,))
-
         result = cursor.fetchone()
 
         available_water = float(
