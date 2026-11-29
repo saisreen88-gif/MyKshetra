@@ -657,54 +657,44 @@ def dashboard_water_availability(district: str):
         total_capacity = district_record["total_water_capacity_kl"]
 
         # Get latest water availability for each field
-       cursor.execute("""
-    SELECT
-        COUNT(DISTINCT f.field_id) AS total_fields,
+              cursor.execute("""
+            WITH RankedObservations AS (
+                SELECT
+                    observation_id,
+                    field_id,
+                    water_available_kl,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY field_id
+                        ORDER BY observed_at DESC, observation_id DESC
+                    ) AS rn
+                FROM Field_Observations
+            )
 
-        COUNT(DISTINCT CASE
-            WHEN o.water_available_kl IS NOT NULL
-            THEN f.field_id
-        END) AS fields_with_water_data,
-
-        ROUND(SUM(o.water_available_kl), 2)
-            AS total_available_water_kl,
-
-        ROUND(AVG(o.water_available_kl), 2)
-            AS average_water_per_field_kl
-
-    FROM Villages v
-
-    JOIN Fields f
-        ON f.village_id = v.village_id
-
-    LEFT JOIN (
-        SELECT
-            fo.field_id,
-            MAX(fo.observation_id) AS observation_id
-
-        FROM Field_Observations fo
-
-        JOIN (
             SELECT
-                field_id,
-                MAX(observed_at) AS latest_time
-            FROM Field_Observations
-            GROUP BY field_id
-        ) latest
+                COUNT(DISTINCT f.field_id) AS total_fields,
 
-            ON fo.field_id = latest.field_id
-            AND fo.observed_at = latest.latest_time
+                COUNT(DISTINCT CASE
+                    WHEN o.water_available_kl IS NOT NULL
+                    THEN f.field_id
+                END) AS fields_with_water_data,
 
-        GROUP BY fo.field_id
-    ) latest_o
+                ROUND(SUM(o.water_available_kl), 2)
+                    AS total_available_water_kl,
 
-        ON latest_o.field_id = f.field_id
+                ROUND(AVG(o.water_available_kl), 2)
+                    AS average_water_per_field_kl
 
-    LEFT JOIN Field_Observations o
-        ON o.observation_id = latest_o.observation_id
+            FROM Villages v
 
-    WHERE v.district_id = %s
-""", (district_id,))
+            JOIN Fields f
+                ON f.village_id = v.village_id
+
+            LEFT JOIN RankedObservations o
+                ON o.field_id = f.field_id
+                AND o.rn = 1
+
+            WHERE v.district_id = %s
+        """, (district_id,))
         result = cursor.fetchone()
 
         available_water = float(
