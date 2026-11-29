@@ -3,6 +3,7 @@ import os
 import joblib
 import pandas as pd
 import mysql.connector
+import bcrypt
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -12,6 +13,65 @@ from mysql.connector.errors import IntegrityError
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import requests
+from jose import JWTError, jwt
+from datetime import datetime, timedelta
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import Depends
+SECRET_KEY = os.getenv("SECRET_KEY")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60
+
+def create_access_token(data: dict):
+    token_data = data.copy()
+
+    expire = datetime.now() + timedelta(
+        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+
+    token_data.update({"exp": expire})
+
+    token = jwt.encode(
+        token_data,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+    return token
+
+
+security = HTTPBearer()
+
+def get_current_manager(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    token = credentials.credentials
+
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        user_id = payload.get("sub")
+        role = payload.get("role")
+
+        if user_id is None or role != "manager":
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid authentication"
+            )
+
+        return {
+            "user_id": user_id,
+            "role": role
+        }
+
+    except JWTError:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
 # =====================================================
 # APP INITIALIZATION
 # =====================================================
@@ -77,8 +137,19 @@ class CropInput(BaseModel):
 
     rainfall_last_7d_mm: float
     rainfall_forecast_3d_mm: float
+# REGISTRATION DATA MODEL
 
-
+class RegisterInput(BaseModel):
+    name: str
+    email: str
+    password: str
+class LoginInput(BaseModel):
+    email: str
+    password: str
+class FieldActionInput(BaseModel):
+    field_id: str
+    action_type: str
+    remarks: str = ""
 # =====================================================
 # HOME ENDPOINT
 # =====================================================
@@ -91,6 +162,135 @@ def home():
         "message": "Crop Stress Prediction API is running"
     }
 
+# =====================================================
+# USER REGISTRATION
+# =====================================================
+
+@app.post("/register")
+def register_user(data: RegisterInput):
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor()
+
+        # Hash the password
+        password_hash = bcrypt.hashpw(
+            data.password.encode("utf-8"),
+            bcrypt.gensalt()
+        ).decode("utf-8")
+
+        # Save user details
+        cursor.execute("""
+            INSERT INTO users (name, email, password_hash, role)
+            VALUES (%s, %s, %s, %s)
+        """, (
+            data.name,
+            data.email,
+            password_hash,
+            "manager"
+        ))
+
+        db.commit()
+
+        return {
+            "message": "Registration successful",
+            "email": data.email
+        }
+
+    except mysql.connector.IntegrityError:
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+    except Exception as e:
+        if db and db.is_connected():
+            db.rollback()
+
+        raise HTTPException(status_code=500, detail=str(e))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db and db.is_connected():
+            db.close()
+
+# =====================================================
+# USER LOGIN
+# =====================================================
+@app.post("/login")
+def login_user(data: LoginInput):
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        # Find user by email
+        cursor.execute("""
+            SELECT user_id, name, email, password_hash, role
+            FROM users
+            WHERE email = %s
+        """, (data.email,))
+
+        user = cursor.fetchone()
+
+        if not user:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password"
+            )
+
+        # Verify password
+        password_valid = bcrypt.checkpw(
+            data.password.encode("utf-8"),
+            user["password_hash"].encode("utf-8")
+        )
+
+        if not password_valid:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password"
+            )
+
+        # Generate JWT token
+        access_token = create_access_token({
+            "sub": str(user["user_id"]),
+            "role": user["role"]
+        })
+
+        # Return successful login response
+        return {
+            "message": "Login successful",
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user_id": user["user_id"],
+            "name": user["name"],
+            "email": user["email"],
+            "role": user["role"]
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Login failed due to a server error"
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db and db.is_connected():
+            db.close()
 
 # =====================================================
 # MODEL INFORMATION
@@ -186,8 +386,49 @@ def db_test():
 # DASHBOARD SUMMARY
 # =====================================================
 
+@app.post("/dashboard/field-action")
+def save_field_action(data: FieldActionInput):
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            INSERT INTO field_actions
+            (field_id, action_type, remarks)
+            VALUES (%s, %s, %s)
+        """, (
+            data.field_id,
+            data.action_type,
+            data.remarks
+        ))
+
+        db.commit()
+
+        return {
+            "message": "Action saved successfully",
+            "field_id": data.field_id,
+            "action_type": data.action_type
+        }
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        raise HTTPException(status_code=500, detail=str(e))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db and db.is_connected():
+            db.close()
+
 @app.get("/dashboard/summary")
-def dashboard_summary():
+def dashboard_summary(current_manager: dict = Depends(get_current_manager)):
 
     db = None
     cursor = None

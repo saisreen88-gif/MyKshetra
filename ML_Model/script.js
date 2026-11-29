@@ -1104,13 +1104,80 @@ function viewField(id) {
                 based on the predicted risk category. Verify actual field
                 conditions before making irrigation decisions.
             </p>
-
+                        <button class="action-taken-btn"
+                onclick="showActionForm('${escapeHTML(field.field_id)}')">
+                Action Taken
+            </button>
+             <div id="actionFormArea"></div>
         </div>
     `;
+    
 
     document.getElementById("fieldModal").style.display = "flex";
 }
+function showActionForm(fieldId) {
+    document.getElementById("actionFormArea").innerHTML = `
+        <h3>Record Action Taken</h3>
 
+        <label>Select Action:</label>
+        <select id="actionType">
+            <option value="">Select an action</option>
+            <option value="Irrigation arranged">Irrigation arranged</option>
+            <option value="Farmer notified">Farmer notified</option>
+            <option value="Field inspection completed">Field inspection completed</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <label>Remarks:</label>
+        <textarea id="actionRemarks"
+            placeholder="Enter action details..."></textarea>
+
+        <button onclick="saveFieldAction('${fieldId}')">
+            Save Action
+        </button>
+    `;
+}
+async function saveFieldAction(fieldId) {
+
+    const actionType = document.getElementById("actionType").value;
+    const remarks = document.getElementById("actionRemarks").value;
+
+    if (!actionType) {
+        alert("Please select an action.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `${API_BASE}/dashboard/field-action`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    field_id: fieldId,
+                    action_type: actionType,
+                    remarks: remarks
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Failed to save action");
+        }
+
+        alert("Action saved successfully!");
+
+        document.getElementById("actionFormArea").innerHTML =
+            "<p>✅ Action recorded successfully.</p>";
+
+    } catch (error) {
+        alert("Error: " + error.message);
+    }
+}
 function closeModal() {
     document.getElementById("fieldModal").style.display = "none";
 }
@@ -1492,3 +1559,108 @@ function getWeatherCondition(code) {
     return conditions[code] || "Weather unavailable";
 }
 
+// OPEN LOGIN / SIGN UP MODAL
+
+function openAuthModal(type) {
+
+    const modal = document.getElementById("authModal");
+    const title = document.getElementById("authTitle");
+    const name = document.getElementById("authName");
+    const submit = document.getElementById("authSubmit");
+    const switchText = document.getElementById("authSwitch");
+
+    modal.style.display = "flex";
+
+    if (type === "signup") {
+
+        title.textContent = "Create Account";
+        name.style.display = "block";
+        name.required = true;
+        submit.textContent = "Sign Up";
+
+        switchText.innerHTML =
+            'Already have an account? <a href="#" onclick="openAuthModal(\'login\')">Login</a>';
+
+    } else {
+
+        title.textContent = "Manager Login";
+        name.style.display = "none";
+        name.required = false;
+        submit.textContent = "Login";
+
+        switchText.innerHTML =
+            'Don\'t have an account? <a href="#" onclick="openAuthModal(\'signup\')">Sign Up</a>';
+    }
+}
+
+
+// CLOSE MODAL
+
+function closeAuthModal() {
+    document.getElementById("authModal").style.display = "none";
+}
+
+
+// TEMPORARY FORM HANDLING
+
+const API_BASE = "const API_BASE = "https://mykshetra.onrender.com";";
+
+document.getElementById("authForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const isSignup = document.getElementById("authTitle").textContent === "Create Account";
+
+    const name = document.getElementById("authName").value;
+    const email = document.getElementById("authEmail").value;
+    const password = document.getElementById("authPassword").value;
+
+    const endpoint = isSignup ? "/register" : "/login";
+
+    const requestData = isSignup
+        ? { name, email, password }
+        : { email, password };
+
+    try {
+        const response = await fetch(API_BASE + endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(requestData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.detail || "Something went wrong.");
+            return;
+        }
+
+        if (isSignup) {
+            alert("Registration successful! Please login.");
+
+            document.getElementById("authForm").reset();
+            openAuthModal("login");
+
+        } else {
+            sessionStorage.setItem("manager", JSON.stringify(result));
+
+            alert("Welcome, " + result.name + "! Login successful.");
+
+            closeAuthModal();
+
+            document.getElementById("authButtons").innerHTML =
+                '<span>Welcome, ' + result.name + '</span>' +
+                '<button onclick="logoutUser()">Logout</button>';
+        }
+
+    } catch (error) {
+        alert("Cannot connect to the server. Please try again.");
+        console.error(error);
+    }
+});
+
+function logoutUser() {
+    sessionStorage.removeItem("manager");
+    location.reload();
+}

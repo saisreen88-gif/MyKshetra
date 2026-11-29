@@ -17,7 +17,17 @@
         <h1>🌱 KSHETRA</h1>
         <p>Crop Stress Prediction & Irrigation Prioritization</p>
     </div>
+    <!-- LOGIN AND SIGN UP BUTTONS -->
 
+<div class="auth-buttons" id="authButtons">
+    <button class="login-btn" onclick="openAuthModal('login')">
+        Login
+    </button>
+
+    <button class="signusp-btn" onclick="openAuthModal('signup')">
+        Sign Up
+    </button>
+</div>
     <div class="location-box">
         <span>📍</span>
         <div>
@@ -333,7 +343,53 @@
         <div id="fieldDetails"></div>
     </div>
 </div>
+<!-- LOGIN / SIGN UP MODAL -->
 
+<div class="auth-modal" id="authModal">
+
+    <div class="auth-modal-content">
+
+        <span class="close-btn" onclick="closeAuthModal()">&times;</span>
+
+        <h2 id="authTitle">Login</h2>
+
+        <form id="authForm">
+
+            <input
+                type="text"
+                id="authName"
+                placeholder="Enter your name"
+                style="display:none;"
+            >
+
+            <input
+                type="email"
+                id="authEmail"
+                placeholder="Enter your email"
+                required
+            >
+
+            <input
+                type="password"
+                id="authPassword"
+                placeholder="Enter your password"
+                required
+            >
+
+            <button type="submit" id="authSubmit">
+                Login
+            </button>
+
+        </form>
+
+        <p id="authSwitch">
+            Don't have an account?
+            <a href="#" onclick="openAuthModal('signup')">Sign Up</a>
+        </p>
+
+    </div>
+
+</div>
 <script src="script.js"></script>
 </body>
 </html>
