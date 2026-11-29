@@ -8,3 +8,4 @@ joblib
 mysql-connector-python
 bcrypt
 python-jose[cryptography]
+requests
