@@ -9,3 +9,4 @@ mysql-connector-python
 bcrypt
 python-jose[cryptography]
 requests
+python-dotenv

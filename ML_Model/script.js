@@ -1,5 +1,5 @@
 const API_BASE_URL = "https://mykshetra.onrender.com";
-
+const API_BASE = "http://127.0.0.1:8000";
 let fieldRecords = [];
 let filteredFieldRecords = [];
 
@@ -552,7 +552,7 @@ async function loadFieldData(district) {
 
     table.innerHTML = `
         <tr>
-            <td colspan="11" style="text-align:center;padding:20px;">
+            <td colspan="10" style="text-align:center;padding:20px;">
                 Loading field records...
             </td>
         </tr>
@@ -590,7 +590,7 @@ async function loadFieldData(district) {
 
         table.innerHTML = `
             <tr>
-                <td colspan="11"
+                <td colspan="10"
                     style="text-align:center;padding:20px;color:#b42318;">
                     Unable to load field records: ${escapeHTML(error.message)}
                 </td>
@@ -732,7 +732,7 @@ function renderFieldTable(records) {
 
         table.innerHTML = `
             <tr>
-                <td colspan="11"
+                <td colspan="10"
                     style="text-align:center;padding:20px;">
                     No field records found.
                 </td>
@@ -773,10 +773,34 @@ function displayCurrentPage() {
         endIndex
     );
 
+    const language = document.getElementById("languageSelect").value;
+
+    const text = translations[language] || translations.en;
+
+    function translateRisk(value) {
+
+        const risk = String(value || "").trim().toLowerCase();
+
+        if (risk === "high" || risk === "high risk") {
+            return text.high;
+        }
+
+        if (risk === "medium" || risk === "medium risk") {
+            return text.medium;
+        }
+
+        if (risk === "low" || risk === "low risk") {
+            return text.low;
+        }
+
+        return escapeHTML(value || "—");
+    }
+
     table.innerHTML = pageRecords.map(field => {
 
         const id = escapeHTML(field.field_id);
         const crop = escapeHTML(field.crop_type);
+
         const risk = escapeHTML(field.predicted_risk);
         const priority = escapeHTML(field.irrigation_priority);
 
@@ -801,13 +825,13 @@ function displayCurrentPage() {
 
                 <td>
                     <span class="badge ${riskClass}">
-                        ${risk || "—"}
+                        ${translateRisk(field.predicted_risk)}
                     </span>
                 </td>
 
                 <td>
                     <span class="badge ${priorityClass}">
-                        ${priority || "—"}
+                        ${translateRisk(field.irrigation_priority)}
                     </span>
                 </td>
 
@@ -818,14 +842,13 @@ function displayCurrentPage() {
                     )}
                 </td>
 
-                <td>${escapeHTML(formatDate(field.predicted_at))}</td>
-
                 <td>
                     <button class="view-btn"
                             onclick="viewField('${id}')">
-                        ◉ View
+                        ${text.view}
                     </button>
                 </td>
+
             </tr>
         `;
 
@@ -956,7 +979,7 @@ function filterFields() {
 
         document.getElementById("fieldTable").innerHTML = `
             <tr>
-                <td colspan="11"
+                <td colspan="10"
                     style="text-align:center;padding:20px;">
                     No matching field records found.
                 </td>
@@ -985,6 +1008,11 @@ function viewField(id) {
 
     if (!field) return;
 
+    const language =
+        document.getElementById("languageSelect").value;
+
+    const p = translations[language].popup;
+
     const risk = String(field.predicted_risk || "").toLowerCase();
 
     const riskClass = getRiskClass(field.predicted_risk);
@@ -992,151 +1020,164 @@ function viewField(id) {
 
     const riskGuidance = {
 
-        high: {
-            heading: "High Risk - Immediate Attention Required",
+    high: {
+        avoid: [
+            p.highAvoid1,
+            p.highAvoid2
+        ],
+        actions: [
+            p.highAction1,
+            p.highAction2
+        ]
+    },
 
-            avoid: [
-                "Avoid delaying field inspection when stress indicators are high.",
-                "Avoid allocating irrigation water to lower-priority fields before reviewing urgent requirements."
-            ],
+    medium: {
+        avoid: [
+            p.mediumAvoid1,
+            p.mediumAvoid2
+        ],
+        actions: [
+            p.mediumAction1,
+            p.mediumAction2
+        ]
+    },
 
-            actions: [
-                "Prioritize this field for inspection.",
-                "Verify soil moisture and available water before irrigation."
-            ]
-        },
-
-        medium: {
-            heading: "Medium Risk - Monitor Closely",
-
-            avoid: [
-                "Avoid ignoring gradual changes in soil moisture.",
-                "Avoid postponing routine field monitoring."
-            ],
-
-            actions: [
-                "Monitor soil moisture regularly.",
-                "Review weather and rainfall forecasts."
-            ]
-        },
-
-        low: {
-            heading: "Low Risk - Routine Monitoring",
-
-            avoid: [
-                "Avoid unnecessary irrigation when soil moisture is adequate.",
-                "Avoid allocating excessive water to this field at the expense of higher-risk fields."
-            ],
-
-            actions: [
-                "Continue routine field monitoring.",
-                "Maintain efficient water allocation."
-            ]
-        }
-    };
+    low: {
+        avoid: [
+            p.lowAvoid1,
+            p.lowAvoid2
+        ],
+        actions: [
+            p.lowAction1,
+            p.lowAction2
+        ]
+    }
+};
 
     const guidance = riskGuidance[risk];
 
     if (!guidance) {
-        alert("Risk guidance is not available for this field.");
+        alert(p.unavailable);
         return;
     }
+
+    const riskHeading =
+        risk === "high" ? p.highHeading :
+        risk === "medium" ? p.mediumHeading :
+        p.lowHeading;
 
     document.getElementById("fieldDetails").innerHTML = `
 
         <div class="risk-explanation">
 
             <div class="risk-heading">
-                <span>Field ID: ${escapeHTML(field.field_id)}</span>
+
+                <span>${p.fieldId}: ${escapeHTML(field.field_id)}</span>
 
                 <span class="badge ${riskClass}">
                     ${escapeHTML(field.predicted_risk)} Risk
                 </span>
+
             </div>
 
             <p class="crop-info">
-                Crop: <b>${escapeHTML(field.crop_type)}</b>
+                ${p.crop}: <b>${escapeHTML(field.crop_type)}</b>
             </p>
 
             <div class="manager-attention">
-                <h3>${guidance.heading}</h3>
+
+                <h3>${riskHeading}</h3>
 
                 <p>
-                    Irrigation Priority:
+                    ${p.priority}:
                     <span class="badge ${priorityClass}">
                         ${escapeHTML(field.irrigation_priority || "—")}
                     </span>
                 </p>
+
             </div>
 
             <div class="risk-explanation">
 
-                <h3>🚫 What to Avoid</h3>
+                <h3>${p.avoid}</h3>
 
                 <div class="reason-list">
+
                     ${guidance.avoid.map(item => `
                         <div class="reason-item">
                             <span class="reason-icon">⚠️</span>
                             <span>${escapeHTML(item)}</span>
                         </div>
                     `).join("")}
+
                 </div>
 
             </div>
 
             <div class="risk-explanation">
 
-                <h3>💧 Recommended Manager Actions</h3>
+                <h3>${p.actions}</h3>
 
                 <div class="reason-list">
+
                     ${guidance.actions.map(item => `
                         <div class="reason-item">
                             <span class="reason-icon">✓</span>
                             <span>${escapeHTML(item)}</span>
                         </div>
                     `).join("")}
+
                 </div>
 
             </div>
 
             <p class="explanation-note">
-                These are general irrigation management recommendations
-                based on the predicted risk category. Verify actual field
-                conditions before making irrigation decisions.
+                ${p.note}
             </p>
-                        <button class="action-taken-btn"
+
+            <button class="action-taken-btn"
                 onclick="showActionForm('${escapeHTML(field.field_id)}')">
-                Action Taken
+                ${p.actionTaken}
             </button>
-             <div id="actionFormArea"></div>
+
+            <div id="actionFormArea"></div>
+
         </div>
     `;
-    
 
     document.getElementById("fieldModal").style.display = "flex";
 }
 function showActionForm(fieldId) {
-    document.getElementById("actionFormArea").innerHTML = `
-        <h3>Record Action Taken</h3>
 
-        <label>Select Action:</label>
+    const language =
+        document.getElementById("languageSelect").value;
+
+    const p = translations[language].popup;
+
+    document.getElementById("actionFormArea").innerHTML = `
+
+        <h3>${p.recordAction}</h3>
+
+        <label>${p.selectAction}</label>
+
         <select id="actionType">
-            <option value="">Select an action</option>
-            <option value="Irrigation arranged">Irrigation arranged</option>
-            <option value="Farmer notified">Farmer notified</option>
-            <option value="Field inspection completed">Field inspection completed</option>
-            <option value="Other">Other</option>
+            <option value="">${p.chooseAction}</option>
+            <option value="Irrigation arranged">${p.irrigation}</option>
+            <option value="Farmer notified">${p.notified}</option>
+            <option value="Field inspection completed">${p.inspection}</option>
+            <option value="Other">${p.other}</option>
         </select>
 
-        <label>Remarks:</label>
+        <label>${p.remarks}</label>
+
         <textarea id="actionRemarks"
-            placeholder="Enter action details..."></textarea>
+            placeholder="${p.remarksPlaceholder}"></textarea>
 
         <button onclick="saveFieldAction('${fieldId}')">
-            Save Action
+            ${p.save}
         </button>
     `;
-}
+    }
 async function saveFieldAction(fieldId) {
 
     const actionType = document.getElementById("actionType").value;
@@ -1554,112 +1595,290 @@ function getWeatherCondition(code) {
         95: "Thunderstorm ⛈️",
         96: "Thunderstorm with hail ⛈️",
         99: "Thunderstorm with heavy hail ⛈️"
+
     };
 
     return conditions[code] || "Weather unavailable";
 }
 
-// OPEN LOGIN / SIGN UP MODAL
+// ===============================
+// LANGUAGE TRANSLATION
+// ===============================
 
-function openAuthModal(type) {
+const translations = {
 
-    const modal = document.getElementById("authModal");
-    const title = document.getElementById("authTitle");
-    const name = document.getElementById("authName");
-    const submit = document.getElementById("authSubmit");
-    const switchText = document.getElementById("authSwitch");
+    en: {
+        dashboard: "Crop Stress Prediction & Irrigation Prioritization",
+        totalFields: "Total Fields",
+        highRisk: "High Risk",
+        mediumRisk: "Medium Risk",
+        lowRisk: "Low Risk",
+        villageRisk: "Village-wise Risk Distribution",
+        soilMoisture: "Soil Moisture Overview",
+        weather: "Weather & Drought Indicator",
+        waterAvailability: "Water Availability Overview",
+        fieldPredictions: "Field Predictions & Irrigation Priorities",
+        fieldId: "Field ID",
+        cropType: "Crop Type",
+        area: "Area (Acres)",
+        temperature: "Temperature (°C)",
+        predictedRisk: "Predicted Risk",
+        priority: "Priority",
+        actions: "Actions",
+        search: "🔍 Search fields...",
+        allCrops: "All Crops",
+        allRisk: "All Risk Levels",
+        avgMoisture: "Avg Soil Moisture",
+        humidity: "Humidity",
+        last7Days: "Last 7 Days",
+        next3Days: "Next 3 Days",
+        rainfall: "Rainfall",
+        forecastRainfall: "Forecast Rainfall",
+        totalAvailable: "Total Available Water",
+        averageWater: "Average Water per Field",
+        waterMonitoring: "Water Monitoring",
+        waterMessage: "Water figures are based on recorded field data. Monitor high-risk fields to guide irrigation priorities.",
+        currentLocation: "Current Location",
+        useLocation: "◎ Use My Location",
+        lastUpdated: "Last Updated",
+        riskChange: "Risk Change",
+        soilMoistureColumn: "Soil Moisture (%)",
+        waterColumn: "Water Available (KL)",
+        language: "Language",
+        
+        high: "High",
+        medium: "Medium",
+        low: "Low",
+        view: "◉ View",
+        popup: {
+    fieldId: "Field ID",
+    crop: "Crop",
+    highHeading: "High Risk - Immediate Attention Required",
+    mediumHeading: "Medium Risk - Monitor Closely",
+    lowHeading: "Low Risk - Routine Monitoring",
+    priority: "Irrigation Priority",
+    avoid: "🚫 What to Avoid",
+    actions: "💧 Recommended Manager Actions",
+    note: "These are general irrigation management recommendations based on the predicted risk category. Verify actual field conditions before making irrigation decisions.",
+    actionTaken: "Action Taken",
+    recordAction: "Record Action Taken",
+    selectAction: "Select Action:",
+    chooseAction: "Select an action",
+    irrigation: "Irrigation arranged",
+    notified: "Farmer notified",
+    inspection: "Field inspection completed",
+    other: "Other",
+    remarks: "Remarks:",
+    remarksPlaceholder: "Enter action details...",
+    save: "Save Action",
+    unavailable: "Risk guidance is not available for this field.",
+    highAvoid1: "Avoid delaying field inspection when stress indicators are high.",
+highAvoid2: "Avoid allocating water to lower-priority fields before urgent requirements are reviewed.",
+highAction1: "Prioritize this field for inspection.",
+highAction2: "Verify soil moisture and available water before irrigation.",
 
-    modal.style.display = "flex";
+mediumAvoid1: "Avoid ignoring gradual changes in soil moisture.",
+mediumAvoid2: "Avoid postponing routine field monitoring.",
+mediumAction1: "Monitor soil moisture regularly.",
+mediumAction2: "Review weather and rainfall forecasts.",
 
-    if (type === "signup") {
+lowAvoid1: "Avoid unnecessary irrigation when soil moisture is adequate.",
+lowAvoid2: "Avoid allocating excessive water to this field.",
+lowAction1: "Continue routine field monitoring.",
+lowAction2: "Maintain efficient water allocation.",
+}
+    },
 
-        title.textContent = "Create Account";
-        name.style.display = "block";
-        name.required = true;
-        submit.textContent = "Sign Up";
+    te: {
+        dashboard: "పంట ఒత్తిడి అంచనా మరియు నీటిపారుదల ప్రాధాన్యత",
+        totalFields: "మొత్తం పొలాలు",
+        highRisk: "అధిక ప్రమాదం",
+        mediumRisk: "మధ్యస్థ ప్రమాదం",
+        lowRisk: "తక్కువ ప్రమాదం",
+        villageRisk: "గ్రామాల వారీగా ప్రమాద పంపిణీ",
+        soilMoisture: "నేల తేమ వివరాలు",
+        weather: "వాతావరణం మరియు కరువు సూచిక",
+        waterAvailability: "నీటి లభ్యత వివరాలు",
+        fieldPredictions: "పొలాల అంచనాలు మరియు నీటిపారుదల ప్రాధాన్యతలు",
+        fieldId: "పొలం ID",
+        cropType: "పంట రకం",
+        area: "విస్తీర్ణం (ఎకరాలు)",
+        temperature: "ఉష్ణోగ్రత (°C)",
+        predictedRisk: "అంచనా ప్రమాదం",
+        priority: "ప్రాధాన్యత",
+        actions: "చర్యలు",
+        search: "పొలాలను వెతకండి...",
+        allCrops: "అన్ని పంటలు",
+        allRisk: "అన్ని ప్రమాద స్థాయిలు",
+        avgMoisture: "సగటు నేల తేమ",
+        humidity: "తేమ",
+        last7Days: "గత 7 రోజులు",
+        next3Days: "తదుపరి 3 రోజులు",
+        rainfall: "వర్షపాతం",
+        forecastRainfall: "వర్షపాతం అంచనా",
+        totalAvailable: "మొత్తం అందుబాటులో ఉన్న నీరు",
+        averageWater: "ఒక్కో పొలానికి సగటు నీరు",
+        waterMonitoring: "నీటి పర్యవేక్షణ",
+        waterMessage: "నీటి వివరాలు నమోదు చేసిన పొలం డేటా ఆధారంగా ఉంటాయి. అధిక ప్రమాదం ఉన్న పొలాలకు ప్రాధాన్యత ఇవ్వండి.",
+        currentLocation: "ప్రస్తుత స్థానం",
+        useLocation: "◎ నా స్థానాన్ని ఉపయోగించండి",
+        lastUpdated: "చివరిగా నవీకరించబడింది",
+        riskChange: "ప్రమాదంలో మార్పు",
+        soilMoistureColumn: "నేల తేమ (%)",
+        waterColumn: "అందుబాటులో ఉన్న నీరు (KL)",
+        language: "భాష",
+        
+        high: "అధిక",
+        medium: "మధ్యస్థ",
+        low: "తక్కువ",
+        view: "◉ చూడండి",
+        popup: {
+    fieldId: "పొలం ID",
+    crop: "పంట",
+    highHeading: "అధిక ప్రమాదం - తక్షణ శ్రద్ధ అవసరం",
+    mediumHeading: "మధ్యస్థ ప్రమాదం - జాగ్రత్తగా పర్యవేక్షించండి",
+    lowHeading: "తక్కువ ప్రమాదం - సాధారణ పర్యవేక్షణ",
+    priority: "నీటిపారుదల ప్రాధాన్యత",
+    avoid: "🚫 నివారించాల్సినవి",
+    actions: "💧 మేనేజర్ సూచించిన చర్యలు",
+    note: "ఇవి అంచనా వేసిన ప్రమాద స్థాయి ఆధారంగా ఇచ్చిన సాధారణ నీటిపారుదల సూచనలు. నిర్ణయం తీసుకునే ముందు పొలం పరిస్థితులను పరిశీలించండి.",
+    actionTaken: "తీసుకున్న చర్య",
+    recordAction: "తీసుకున్న చర్యను నమోదు చేయండి",
+    selectAction: "చర్యను ఎంచుకోండి:",
+    chooseAction: "చర్యను ఎంచుకోండి",
+    irrigation: "నీటిపారుదల ఏర్పాటు చేయబడింది",
+    notified: "రైతుకు సమాచారం ఇచ్చారు",
+    inspection: "పొలం పరిశీలన పూర్తయింది",
+    other: "ఇతర",
+    remarks: "వివరాలు:",
+    remarksPlaceholder: "చర్య వివరాలను నమోదు చేయండి...",
+    save: "చర్యను సేవ్ చేయండి",
+    unavailable: "ఈ పొలానికి ప్రమాద సూచనలు అందుబాటులో లేవు.",
+    highAvoid1: "పంట ఒత్తిడి సూచనలు ఎక్కువగా ఉన్నప్పుడు పొలాన్ని పరిశీలించడం ఆలస్యం చేయవద్దు.",
+highAvoid2: "అత్యవసర అవసరాలను పరిశీలించకుండా తక్కువ ప్రాధాన్యత ఉన్న పొలాలకు నీటిని కేటాయించవద్దు.",
+highAction1: "ఈ పొలాన్ని పరిశీలించడానికి మొదటి ప్రాధాన్యత ఇవ్వండి.",
+highAction2: "నీటిపారుదల ముందు నేల తేమ మరియు అందుబాటులో ఉన్న నీటిని తనిఖీ చేయండి.",
 
-        switchText.innerHTML =
-            'Already have an account? <a href="#" onclick="openAuthModal(\'login\')">Login</a>';
+mediumAvoid1: "నేల తేమలో క్రమంగా వచ్చే మార్పులను నిర్లక్ష్యం చేయవద్దు.",
+mediumAvoid2: "సాధారణ పొలం పర్యవేక్షణను వాయిదా వేయవద్దు.",
+mediumAction1: "నేల తేమను క్రమం తప్పకుండా పర్యవేక్షించండి.",
+mediumAction2: "వాతావరణం మరియు వర్షపాతం అంచనాలను పరిశీలించండి.",
 
-    } else {
+lowAvoid1: "నేలలో తగినంత తేమ ఉన్నప్పుడు అనవసరంగా నీటిపారుదల చేయవద్దు.",
+lowAvoid2: "ఈ పొలానికి అవసరానికి మించి నీటిని కేటాయించవద్దు.",
+lowAction1: "సాధారణ పొలం పర్యవేక్షణ కొనసాగించండి.",
+lowAction2: "నీటిని సమర్థవంతంగా కేటాయించండి.",
+}
+    },
 
-        title.textContent = "Manager Login";
-        name.style.display = "none";
-        name.required = false;
-        submit.textContent = "Login";
+    hi: {
+        dashboard: "फसल तनाव पूर्वानुमान और सिंचाई प्राथमिकता",
+        totalFields: "कुल खेत",
+        highRisk: "उच्च जोखिम",
+        mediumRisk: "मध्यम जोखिम",
+        lowRisk: "कम जोखिम",
+        villageRisk: "गाँव के अनुसार जोखिम वितरण",
+        soilMoisture: "मिट्टी की नमी का विवरण",
+        weather: "मौसम और सूखा संकेतक",
+        waterAvailability: "पानी की उपलब्धता का विवरण",
+        fieldPredictions: "खेत की भविष्यवाणी और सिंचाई प्राथमिकताएँ",
+        fieldId: "खेत ID",
+        cropType: "फसल का प्रकार",
+        area: "क्षेत्रफल (एकड़)",
+        temperature: "तापमान (°C)",
+        predictedRisk: "अनुमानित जोखिम",
+        priority: "प्राथमिकता",
+        actions: "कार्रवाई",
+        search: "खेत खोजें...",
+        allCrops: "सभी फसलें",
+        allRisk: "सभी जोखिम स्तर",
+        avgMoisture: "औसत मिट्टी की नमी",
+        humidity: "आर्द्रता",
+        last7Days: "पिछले 7 दिन",
+        next3Days: "अगले 3 दिन",
+        rainfall: "वर्षा",
+        forecastRainfall: "वर्षा का पूर्वानुमान",
+        totalAvailable: "कुल उपलब्ध पानी",
+        averageWater: "प्रति खेत औसत पानी",
+        waterMonitoring: "जल निगरानी",
+        waterMessage: "पानी के आँकड़े दर्ज किए गए खेत के डेटा पर आधारित हैं। उच्च जोखिम वाले खेतों को प्राथमिकता दें।",
+        currentLocation: "वर्तमान स्थान",
+        useLocation: "◎ मेरा स्थान उपयोग करें",
+        lastUpdated: "अंतिम अपडेट",
+        riskChange: "जोखिम में बदलाव",
+        soilMoistureColumn: "मिट्टी की नमी (%)",
+        waterColumn: "उपलब्ध पानी (KL)",
+        language: "भाषा",
+       
+        high: "उच्च",
+        medium: "मध्यम",
+        low: "कम",
+        view: "◉ देखें",
+       popup: {
+    fieldId: "खेत ID",
+    crop: "फसल",
+    highHeading: "उच्च जोखिम - तुरंत ध्यान देने की आवश्यकता",
+    mediumHeading: "मध्यम जोखिम - ध्यान से निगरानी करें",
+    lowHeading: "कम जोखिम - नियमित निगरानी",
+    priority: "सिंचाई प्राथमिकता",
+    avoid: "🚫 किन चीज़ों से बचें",
+    actions: "💧 प्रबंधक के लिए सुझाए गए कार्य",
+    note: "ये अनुमानित जोखिम स्तर के आधार पर सामान्य सिंचाई सुझाव हैं। निर्णय लेने से पहले खेत की वास्तविक स्थिति जाँचें।",
+    actionTaken: "की गई कार्रवाई",
+    recordAction: "की गई कार्रवाई दर्ज करें",
+    selectAction: "कार्रवाई चुनें:",
+    chooseAction: "एक कार्रवाई चुनें",
+    irrigation: "सिंचाई की व्यवस्था की गई",
+    notified: "किसान को सूचित किया गया",
+    inspection: "खेत का निरीक्षण पूरा हुआ",
+    other: "अन्य",
+    remarks: "टिप्पणियाँ:",
+    remarksPlaceholder: "कार्रवाई का विवरण दर्ज करें...",
+    save: "कार्रवाई सेव करें",
+    unavailable: "इस खेत के लिए जोखिम संबंधी सुझाव उपलब्ध नहीं हैं।",
+    highAvoid1: "तनाव के संकेत अधिक होने पर खेत का निरीक्षण करने में देरी न करें।",
+highAvoid2: "जरूरी आवश्यकताओं की समीक्षा किए बिना कम प्राथमिकता वाले खेतों को पानी न दें।",
+highAction1: "इस खेत को निरीक्षण के लिए प्राथमिकता दें।",
+highAction2: "सिंचाई से पहले मिट्टी की नमी और उपलब्ध पानी की जाँच करें।",
 
-        switchText.innerHTML =
-            'Don\'t have an account? <a href="#" onclick="openAuthModal(\'signup\')">Sign Up</a>';
+mediumAvoid1: "मिट्टी की नमी में धीरे-धीरे होने वाले बदलावों को नज़रअंदाज़ न करें।",
+mediumAvoid2: "नियमित खेत निगरानी को टालें नहीं।",
+mediumAction1: "मिट्टी की नमी की नियमित निगरानी करें।",
+mediumAction2: "मौसम और वर्षा के पूर्वानुमान की समीक्षा करें।",
+
+lowAvoid1: "मिट्टी में पर्याप्त नमी होने पर अनावश्यक सिंचाई न करें।",
+lowAvoid2: "इस खेत को आवश्यकता से अधिक पानी न दें।",
+lowAction1: "नियमित खेत निगरानी जारी रखें।",
+lowAction2: "पानी का कुशल उपयोग सुनिश्चित करें।",
+}
     }
-}
 
+};
 
-// CLOSE MODAL
+function changeLanguage(language) {
 
-function closeAuthModal() {
-    document.getElementById("authModal").style.display = "none";
-}
+    document.documentElement.lang = language;
 
+    const text = translations[language];
 
-// TEMPORARY FORM HANDLING
-const API_BASE = "https://mykshetra.onrender.com";
+    document.querySelectorAll("[data-i18n]").forEach(element => {
 
-document.getElementById("authForm").addEventListener("submit", async function(event) {
-    event.preventDefault();
+        const key = element.getAttribute("data-i18n");
 
-    const isSignup = document.getElementById("authTitle").textContent === "Create Account";
-
-    const name = document.getElementById("authName").value;
-    const email = document.getElementById("authEmail").value;
-    const password = document.getElementById("authPassword").value;
-
-    const endpoint = isSignup ? "/register" : "/login";
-
-    const requestData = isSignup
-        ? { name, email, password }
-        : { email, password };
-
-    try {
-        const response = await fetch(API_BASE + endpoint, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(requestData)
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            alert(result.detail || "Something went wrong.");
-            return;
+        if (text[key]) {
+            element.textContent = text[key];
         }
 
-        if (isSignup) {
-            alert("Registration successful! Please login.");
+    });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
+        const key = element.getAttribute("data-i18n-placeholder");
 
-            document.getElementById("authForm").reset();
-            openAuthModal("login");
-
-        } else {
-            sessionStorage.setItem("manager", JSON.stringify(result));
-
-            alert("Welcome, " + result.name + "! Login successful.");
-
-            closeAuthModal();
-
-            document.getElementById("authButtons").innerHTML =
-                '<span>Welcome, ' + result.name + '</span>' +
-                '<button onclick="logoutUser()">Logout</button>';
+        if (text[key]) {
+            element.placeholder = text[key];
         }
-
-    } catch (error) {
-        alert("Cannot connect to the server. Please try again.");
-        console.error(error);
+    });
+        if (typeof displayCurrentPage === "function") {
+        displayCurrentPage();
     }
-});
 
-function logoutUser() {
-    sessionStorage.removeItem("manager");
-    location.reload();
 }

@@ -15,27 +15,28 @@
 <header>
     <div class="logo">
         <h1>🌱 KSHETRA</h1>
-        <p>Crop Stress Prediction & Irrigation Prioritization</p>
+        <p data-i18n="dashboard">Crop Stress Prediction & Irrigation Prioritization</p>
     </div>
-    <!-- LOGIN AND SIGN UP BUTTONS -->
+    <!-- LANGUAGE SELECTOR -->
 
-<div class="auth-buttons" id="authButtons">
-    <button class="login-btn" onclick="openAuthModal('login')">
-        Login
-    </button>
+<div class="language-box">
+    <label for="languageSelect">🌐 <span data-i18n="language">Language</span>:</label>
 
-    <button class="signusp-btn" onclick="openAuthModal('signup')">
-        Sign Up
-    </button>
+    <select id="languageSelect" onchange="changeLanguage(this.value)">
+        <option value="en">English</option>
+        <option value="te">తెలుగు</option>
+        <option value="hi">हिंदी</option>
+    </select>
 </div>
+  
     <div class="location-box">
         <span>📍</span>
         <div>
-            <small>Current Location</small>
+            <small data-i18n="currentLocation">Current Location</small>
             <br>
             <input id="locationInput" value="Hyderabad, Telangana">
         </div>
-        <button onclick="useCurrentLocation()">◎ Use My Location</button>
+        <button onclick="useCurrentLocation()" data-i18n="useLocation">◎ Use My Location</button>
     </div>
 
 
@@ -56,7 +57,7 @@
     <div class="summary-card total">
         <div class="symbol">🌾</div>
         <div>
-            <h3>Total Fields</h3>
+            <h3 data-i18n="totalFields">Total Fields</h3>
             <h1 id="summaryTotalFields">—</h1>
         </div>
     </div>
@@ -64,7 +65,7 @@
     <div class="summary-card high-card">
         <div class="symbol">⚠️</div>
         <div>
-            <h3>High Risk</h3>
+            <h3 data-i18n="highRisk">High Risk</h3>
             <h1 class="red" id="summaryHighRisk">—</h1>
         </div>
     </div>
@@ -72,7 +73,7 @@
     <div class="summary-card medium-card">
         <div class="symbol">⚠️</div>
         <div>
-            <h3>Medium Risk</h3>
+            <h3 data-i18n="mediumRisk">Medium Risk</h3>
             <h1 class="orange" id="summaryMediumRisk">—</h1>
         </div>
     </div>
@@ -80,7 +81,7 @@
     <div class="summary-card low-card">
         <div class="symbol">🌱</div>
         <div>
-            <h3>Low Risk</h3>
+            <h3 data-i18n="lowRisk">Low Risk</h3>
             <h1 class="green" id="summaryLowRisk">—</h1>
         </div>
     </div>
@@ -94,7 +95,7 @@
     <!-- VILLAGE-WISE RISK DISTRIBUTION -->
 
     <div class="panel">
-        <h3 class="panel-title">🏘️ Village-wise Risk Distribution</h3>
+        <h3 class="panel-title" data-i18n="villageRisk">🏘️ Village-wise Risk Distribution</h3>
 
         <div class="village-risk-controls">
             <small id="villageDistrictLabel">District: Hyderabad</small>
@@ -120,12 +121,11 @@
     <!-- SOIL MOISTURE -->
 
 <div class="panel">
-    <h3 class="panel-title">💧 Soil Moisture Overview</h3>
-
+    <h3 class="panel-title" data-i18n="soilMoisture">💧 Soil Moisture Overview</h3>
     <div class="moisture-main">
         <div>
             <div class="moisture-value" id="averageMoisture">—</div>
-            <small>Avg Soil Moisture</small>
+            <small data-i18n="avgMoisture">Avg Soil Moisture</small>
         </div>
     </div>
 
@@ -140,7 +140,7 @@
 <!-- WEATHER -->
 
 <div class="panel">
-    <h3 class="panel-title">🌤️ Weather & Drought Indicator</h3>
+    <h3 class="panel-title" data-i18n="weather">🌤️ Weather & Drought Indicator</h3>
 
     <div class="drought">
         <span style="font-size:30px">🌡️</span>
@@ -153,20 +153,20 @@
     <div class="forecast">
 
         <div>
-            <b>Humidity</b>
+            <b data-i18n="humidity">Humidity</b>
             <p id="weatherHumidity">— %</p>
         </div>
 
         <div>
-            <b>Last 7 Days</b>
+            <b data-i18n="last7Days">Last 7 Days</b>
             <p id="weatherRainfall">— mm</p>
-            <p>Rainfall</p>
+            <p data-i18n="rainfall">Rainfall</p>
         </div>
 
         <div>
-            <b>Next 3 Days</b>
+            <b data-i18n="next3Days">Next 3 Days</b>
             <p id="weatherForecast">— mm</p>
-            <p>Forecast Rainfall</p>
+            <p data-i18n="forecastRainfall">Forecast Rainfall</p>
         </div>
 
     </div>
@@ -181,9 +181,9 @@
 <section class="section water-panel">
 
     <div class="water-heading">
-        <h3 class="section-heading" style="margin:0">
-            💧 Water Availability Overview
-        </h3>
+        <h3 class="section-heading" style="margin:0" data-i18n="waterAvailability">
+    Water Availability Overview
+</h3>
 
         <span id="waterDistrictLabel" class="water-district">
             District: Hyderabad
@@ -198,7 +198,7 @@
 
             <div class="water-label">
                 <span class="water-icon">💧</span>
-                <b>Total Available Water</b>
+                <b data-i18n="totalAvailable">Total Available Water</b>
             </div>
 
             <h1 class="water-value" id="totalAvailableWater">
@@ -217,7 +217,7 @@
 
             <div class="water-label">
                 <span class="water-icon">📊</span>
-                <b>Average Water per Field</b>
+                <b data-i18n="averageWater">Average Water per Field</b>
             </div>
 
             <h1 class="water-value" id="averageWaterPerField">
@@ -237,8 +237,8 @@
             <div class="water-info-icon">💧</div>
 
             <div class="water-info-text">
-                <h4>Water Monitoring</h4>
-                <p>
+                <h4 data-i18n="waterMonitoring">Water Monitoring</h4>
+                <p data-i18n="waterMessage">
                     Water figures are based on recorded field data.
                     Monitor high-risk fields to guide irrigation priorities.
                 </p>
@@ -261,7 +261,7 @@
 
     <div class="table-heading">
 
-        <h3 class="section-heading" style="margin:0">
+        <h3 class="section-heading" style="margin:0" data-i18n="fieldPredictions">
             🚜 Field Predictions & Irrigation Priorities
         </h3>
 
@@ -270,15 +270,16 @@
             <input
                 type="text"
                 id="searchField"
-                placeholder="🔍 Search fields..."
+                data-i18n-placeholder="search"
+placeholder="🔍 Search fields..."
                 oninput="filterFields()">
 
             <select id="cropFilter" onchange="filterFields()">
-                <option value="all">All Crops</option>
+                <option value="all" data-i18n="allCrops">All Crops</option>
             </select>
 
             <select id="riskFilter" onchange="filterFields()">
-                <option value="all">All Risk Levels</option>
+                <option value="all" data-i18n="allRisk">All Risk Levels</option>
                 <option value="High">High</option>
                 <option value="Medium">Medium</option>
                 <option value="Low">Low</option>
@@ -291,23 +292,22 @@
         <table>
             <thead>
                 <tr>
-                    <th>Field ID</th>
-                    <th>Crop Type</th>
-                    <th>Area (Acres)</th>
-                    <th>Soil Moisture (%)</th>
-                    <th>Temperature (°C)</th>
-                    <th>Water Available (KL)</th>
-                    <th>Predicted Risk</th>
-                    <th>Priority</th>
-                    <th>Risk Change</th>
-                    <th>Last Updated</th>
-                    <th>Actions</th>
+                    <th data-i18n="fieldId">Field ID</th>
+                    <th data-i18n="cropType">Crop Type</th>
+                    <th data-i18n="area">Area (Acres)</th>
+                    <th data-i18n="soilMoistureColumn">Soil Moisture (%)</th>
+                    <th data-i18n="temperature">Temperature (°C)</th>
+                    <th data-i18n="waterColumn">Water Available (KL)</th>
+                    <th data-i18n="predictedRisk">Predicted Risk</th>
+                    <th data-i18n="priority">Priority</th>
+                    <th data-i18n="riskChange">Risk Change</th>
+                    <th data-i18n="actions">Actions</th>
                 </tr>
             </thead>
 
             <tbody id="fieldTable">
                 <tr>
-                    <td colspan="11" style="text-align:center;padding:20px;">
+                    <td colspan="10" style="text-align:center;padding:20px;">
                         Loading field records...
                     </td>
                 </tr>
@@ -343,53 +343,7 @@
         <div id="fieldDetails"></div>
     </div>
 </div>
-<!-- LOGIN / SIGN UP MODAL -->
 
-<div class="auth-modal" id="authModal">
-
-    <div class="auth-modal-content">
-
-        <span class="close-btn" onclick="closeAuthModal()">&times;</span>
-
-        <h2 id="authTitle">Login</h2>
-
-        <form id="authForm">
-
-            <input
-                type="text"
-                id="authName"
-                placeholder="Enter your name"
-                style="display:none;"
-            >
-
-            <input
-                type="email"
-                id="authEmail"
-                placeholder="Enter your email"
-                required
-            >
-
-            <input
-                type="password"
-                id="authPassword"
-                placeholder="Enter your password"
-                required
-            >
-
-            <button type="submit" id="authSubmit">
-                Login
-            </button>
-
-        </form>
-
-        <p id="authSwitch">
-            Don't have an account?
-            <a href="#" onclick="openAuthModal('signup')">Sign Up</a>
-        </p>
-
-    </div>
-
-</div>
 <script src="script.js"></script>
 </body>
 </html>

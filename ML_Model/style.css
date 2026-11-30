@@ -1183,3 +1183,42 @@ footer {
 #actionFormArea button:active {
     transform: scale(0.97);
 }
+
+/* LANGUAGE SELECTOR */
+
+.language-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #ffffff;
+    border: 1px solid #dce5dc;
+    border-radius: 8px;
+}
+
+.language-box label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #245c36;
+}
+
+.language-box select {
+    padding: 8px 12px;
+    border: 1px solid #b8cdbb;
+    border-radius: 6px;
+    background-color: #f5faf5;
+    color: #245c36;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+}
+
+.language-box select:hover {
+    border-color: #2e7d32;
+}
+
+.language-box select:focus {
+    border-color: #2e7d32;
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.15);
+}
