@@ -3,7 +3,7 @@ import os
 import joblib
 import pandas as pd
 import mysql.connector
-import bcrypt
+
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -13,65 +13,17 @@ from mysql.connector.errors import IntegrityError
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import requests
-from jose import JWTError, jwt
+from dotenv import load_dotenv
 from datetime import datetime, timedelta
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi import Depends
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
-def create_access_token(data: dict):
-    token_data = data.copy()
-
-    expire = datetime.now() + timedelta(
-        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
-    )
-
-    token_data.update({"exp": expire})
-
-    token = jwt.encode(
-        token_data,
-        SECRET_KEY,
-        algorithm=ALGORITHM
-    )
-
-    return token
+load_dotenv()
 
 
-security = HTTPBearer()
 
-def get_current_manager(
-    credentials: HTTPAuthorizationCredentials = Depends(security)
-):
-    token = credentials.credentials
 
-    try:
-        payload = jwt.decode(
-            token,
-            SECRET_KEY,
-            algorithms=[ALGORITHM]
-        )
 
-        user_id = payload.get("sub")
-        role = payload.get("role")
 
-        if user_id is None or role != "manager":
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid authentication"
-            )
 
-        return {
-            "user_id": user_id,
-            "role": role
-        }
-
-    except JWTError:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
 # =====================================================
 # APP INITIALIZATION
 # =====================================================
@@ -141,13 +93,7 @@ class CropInput(BaseModel):
     rainfall_forecast_3d_mm: float
 # REGISTRATION DATA MODEL
 
-class RegisterInput(BaseModel):
-    name: str
-    email: str
-    password: str
-class LoginInput(BaseModel):
-    email: str
-    password: str
+
 class FieldActionInput(BaseModel):
     field_id: str
     action_type: str
@@ -168,131 +114,10 @@ def home():
 # USER REGISTRATION
 # =====================================================
 
-@app.post("/register")
-def register_user(data: RegisterInput):
-
-    db = None
-    cursor = None
-
-    try:
-        db = get_db_connection()
-        cursor = db.cursor()
-
-        # Hash the password
-        password_hash = bcrypt.hashpw(
-            data.password.encode("utf-8"),
-            bcrypt.gensalt()
-        ).decode("utf-8")
-
-        # Save user details
-        cursor.execute("""
-            INSERT INTO users (name, email, password_hash, role)
-            VALUES (%s, %s, %s, %s)
-        """, (
-            data.name,
-            data.email,
-            password_hash,
-            "manager"
-        ))
-
-        db.commit()
-
-        return {
-            "message": "Registration successful",
-            "email": data.email
-        }
-
-    except mysql.connector.IntegrityError:
-        raise HTTPException(
-            status_code=409,
-            detail="Email already registered"
-        )
-
-    except Exception as e:
-        if db and db.is_connected():
-            db.rollback()
-
-        raise HTTPException(status_code=500, detail=str(e))
-
-    finally:
-        if cursor:
-            cursor.close()
-
-        if db and db.is_connected():
-            db.close()
 
 # =====================================================
 # USER LOGIN
 # =====================================================
-@app.post("/login")
-def login_user(data: LoginInput):
-
-    db = None
-    cursor = None
-
-    try:
-        db = get_db_connection()
-        cursor = db.cursor(dictionary=True)
-
-        # Find user by email
-        cursor.execute("""
-            SELECT user_id, name, email, password_hash, role
-            FROM users
-            WHERE email = %s
-        """, (data.email,))
-
-        user = cursor.fetchone()
-
-        if not user:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid email or password"
-            )
-
-        # Verify password
-        password_valid = bcrypt.checkpw(
-            data.password.encode("utf-8"),
-            user["password_hash"].encode("utf-8")
-        )
-
-        if not password_valid:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid email or password"
-            )
-
-        # Generate JWT token
-        access_token = create_access_token({
-            "sub": str(user["user_id"]),
-            "role": user["role"]
-        })
-
-        # Return successful login response
-        return {
-            "message": "Login successful",
-            "access_token": access_token,
-            "token_type": "bearer",
-            "user_id": user["user_id"],
-            "name": user["name"],
-            "email": user["email"],
-            "role": user["role"]
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Login failed due to a server error"
-        )
-
-    finally:
-        if cursor:
-            cursor.close()
-
-        if db and db.is_connected():
-            db.close()
 
 # =====================================================
 # MODEL INFORMATION
@@ -430,7 +255,7 @@ def save_field_action(data: FieldActionInput):
             db.close()
 
 @app.get("/dashboard/summary")
-def dashboard_summary(current_manager: dict = Depends(get_current_manager)):
+def dashboard_summary():
 
     db = None
     cursor = None
@@ -584,7 +409,7 @@ def dashboard_fields(district: str):
             )
 
             ORDER BY
-                CASE p.irrigation_priority
+                CASE p.irrigation_priority 
                     WHEN 'High' THEN 1
                     WHEN 'Moderate' THEN 2
                     WHEN 'Low' THEN 3
@@ -1203,109 +1028,121 @@ import requests
 @app.get("/dashboard/weather")
 def dashboard_weather(district: str):
 
-    locations = {
-        "Hyderabad": {
-            "latitude": 17.3660,
-            "longitude": 78.4760
-        },
-        "Rangareddy": {
-            "latitude": 17.1996,
-            "longitude": 78.5492
-        }
-    }
-
-    if district not in locations:
-        raise HTTPException(
-            status_code=404,
-            detail="District not supported"
-        )
-
-    location = locations[district]
+    db = None
+    cursor = None
 
     try:
 
-        response = requests.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": location["latitude"],
-                "longitude": location["longitude"],
-                "current": (
-                    "temperature_2m,"
-                    "relative_humidity_2m,"
-                    "weather_code"
-                ),
-                "daily": "precipitation_sum",
-                "past_days": 7,
-                "forecast_days": 7,
-                "timezone": "Asia/Kolkata"
-            },
-            timeout=15
-        )
+        # ---------------------------------------------
+        # 1. CONNECT TO DATABASE
+        # ---------------------------------------------
 
-        response.raise_for_status()
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
 
-        weather = response.json()
+        # ---------------------------------------------
+        # 2. FIND DISTRICT
+        # ---------------------------------------------
 
-        current = weather["current"]
-        daily = weather["daily"]
+        cursor.execute("""
+            SELECT district_id
+            FROM Districts
+            WHERE district_name = %s
+        """, (district,))
 
-        today = current["time"][:10]
+        district_record = cursor.fetchone()
 
-        dates = daily["time"]
-        rainfall = daily["precipitation_sum"]
+        if not district_record:
+            raise HTTPException(
+                status_code=404,
+                detail="District not found"
+            )
 
-        # Last 7 completed days
-        past_rainfall = [
-            amount
-            for date, amount in zip(dates, rainfall)
-            if date < today
-        ][-7:]
+        district_id = district_record["district_id"]
 
-        # Next 3 days, excluding today
-        future_rainfall = [
-            amount
-            for date, amount in zip(dates, rainfall)
-            if date > today
-        ][:3]
+        # ---------------------------------------------
+        # 3. GET LATEST SAVED WEATHER
+        # ---------------------------------------------
+
+        cursor.execute("""
+            SELECT
+                o.temperature_c,
+                o.humidity_pct,
+                o.rainfall_last_7d_mm,
+                o.rainfall_forecast_3d_mm,
+                o.observed_at
+
+            FROM Field_Observations o
+
+            JOIN Fields f
+                ON o.field_id = f.field_id
+
+            JOIN Villages v
+                ON f.village_id = v.village_id
+
+            WHERE v.district_id = %s
+            AND o.data_source LIKE 'LIVE_WEATHER_%'
+
+            ORDER BY
+                o.observed_at DESC,
+                o.observation_id DESC
+
+            LIMIT 1
+        """, (district_id,))
+
+        weather = cursor.fetchone()
+
+        if not weather:
+            raise HTTPException(
+                status_code=404,
+                detail="No saved weather data found. Refresh predictions first."
+            )
+
+        # ---------------------------------------------
+        # 4. RETURN WEATHER DETAILS
+        # ---------------------------------------------
 
         return {
             "district": district,
 
-            "temperature":
-                current["temperature_2m"],
-
-            "humidity":
-                current["relative_humidity_2m"],
-
-            "weather_code":
-                current["weather_code"],
-
-            "rainfall_last_7d": round(
-                sum(x or 0 for x in past_rainfall), 2
+            "temperature": float(
+                weather["temperature_c"]
             ),
 
-            "rainfall_forecast_3d": round(
-                sum(x or 0 for x in future_rainfall), 2
+            "humidity": float(
+                weather["humidity_pct"]
             ),
 
-            "last_updated": current["time"]
+            "weather_code": None,
+
+            "rainfall_last_7d": float(
+                weather["rainfall_last_7d_mm"]
+            ),
+
+            "rainfall_forecast_3d": float(
+                weather["rainfall_forecast_3d_mm"]
+            ),
+
+            "last_updated": weather["observed_at"].isoformat()
         }
 
-    except requests.RequestException as e:
+    except HTTPException:
+        raise
+
+    except Exception as e:
 
         raise HTTPException(
-            status_code=503,
-            detail=f"Unable to fetch live weather: {str(e)}"
+            status_code=500,
+            detail=str(e)
         )
 
-    except (KeyError, TypeError, ValueError) as e:
+    finally:
 
-        raise HTTPException(
-            status_code=502,
-            detail=f"Invalid weather response: {str(e)}"
-        )
+        if cursor:
+            cursor.close()
 
-
+        if db and db.is_connected():
+            db.close()
 # =====================================================
 # LIVE WEATHER-BASED FIELD PREDICTIONS
 # =====================================================
@@ -1339,68 +1176,176 @@ def refresh_weather_predictions(district: str):
         # ---------------------------------------------
         # 1. FETCH LIVE WEATHER
         # ---------------------------------------------
+                 # ---------------------------------------------
+        # 1. CONNECT TO DATABASE
+        # ---------------------------------------------
 
-        location = locations[district]
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
 
-        response = requests.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": location["latitude"],
-                "longitude": location["longitude"],
-                "current": "temperature_2m,relative_humidity_2m",
-                "daily": "precipitation_sum",
-                "past_days": 7,
-                "forecast_days": 7,
-                "timezone": "Asia/Kolkata"
-            },
-            timeout=15
-        )
+        cursor.execute("""
+            SELECT district_id
+            FROM Districts
+            WHERE district_name = %s
+        """, (district,))
 
-        response.raise_for_status()
+        district_record = cursor.fetchone()
 
-        weather = response.json()
-
-        current = weather["current"]
-        daily = weather["daily"]
-
-        today = current["time"][:10]
-
-        past_rainfall = [
-            amount
-            for date, amount in zip(
-                daily["time"],
-                daily["precipitation_sum"]
+        if not district_record:
+            raise HTTPException(
+                status_code=404,
+                detail="District not found"
             )
-            if date < today
-        ][-7:]
 
-        future_rainfall = [
-            amount
-            for date, amount in zip(
-                daily["time"],
-                daily["precipitation_sum"]
+        district_id = district_record["district_id"]
+
+        # ---------------------------------------------
+        # 2. CHECK WEATHER IN DATABASE
+        # ---------------------------------------------
+
+        cursor.execute("""
+            SELECT
+                o.temperature_c,
+                o.humidity_pct,
+                o.rainfall_last_7d_mm,
+                o.rainfall_forecast_3d_mm,
+                o.observed_at,
+                o.data_source
+
+            FROM Field_Observations o
+
+            JOIN Fields f
+                ON o.field_id = f.field_id
+
+            JOIN Villages v
+                ON f.village_id = v.village_id
+
+            WHERE v.district_id = %s
+            AND o.data_source LIKE 'LIVE_WEATHER_%'
+
+            ORDER BY
+                o.observed_at DESC,
+                o.observation_id DESC
+
+            LIMIT 1
+        """, (district_id,))
+
+        cached_weather = cursor.fetchone()
+
+        now = datetime.now(
+            ZoneInfo("Asia/Kolkata")
+        ).replace(tzinfo=None)
+
+        use_cache = False
+
+        if cached_weather:
+
+            required_values = [
+                cached_weather["temperature_c"],
+                cached_weather["humidity_pct"],
+                cached_weather["rainfall_last_7d_mm"],
+                cached_weather["rainfall_forecast_3d_mm"]
+            ]
+
+            if (
+                cached_weather["observed_at"]
+                and all(value is not None for value in required_values)
+            ):
+
+                age = now - cached_weather["observed_at"]
+
+                if timedelta(0) <= age < timedelta(minutes=30):
+                    use_cache = True
+
+        # ---------------------------------------------
+        # 3. USE DATABASE WEATHER OR FETCH NEW WEATHER
+        # ---------------------------------------------
+
+        if use_cache:
+
+            temperature = float(
+                cached_weather["temperature_c"]
             )
-            if date > today
-        ][:3]
 
-        temperature = float(current["temperature_2m"])
-        humidity = float(current["relative_humidity_2m"])
+            humidity = float(
+                cached_weather["humidity_pct"]
+            )
 
-        rainfall_7d = round(
-            sum(x or 0 for x in past_rainfall), 2
-        )
+            rainfall_7d = float(
+                cached_weather["rainfall_last_7d_mm"]
+            )
 
-        rainfall_3d = round(
-            sum(x or 0 for x in future_rainfall), 2
-        )
+            rainfall_3d = float(
+                cached_weather["rainfall_forecast_3d_mm"]
+            )
 
-        # Unique source label for this hourly weather snapshot
-        weather_time = datetime.fromisoformat(current["time"])
-        source_tag = (
-            "LIVE_WEATHER_"
-            + weather_time.strftime("%Y%m%d_%H%M")
-        )
+            source_tag = cached_weather["data_source"]
 
+        else:
+
+            location = locations[district]
+
+            response = requests.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": location["latitude"],
+                    "longitude": location["longitude"],
+                    "current": "temperature_2m,relative_humidity_2m",
+                    "daily": "precipitation_sum",
+                    "past_days": 7,
+                    "forecast_days": 7,
+                    "timezone": "Asia/Kolkata"
+                },
+                timeout=15
+            )
+
+            response.raise_for_status()
+
+            weather = response.json()
+
+            current = weather["current"]
+            daily = weather["daily"]
+
+            today = current["time"][:10]
+
+            past_rainfall = [
+                amount
+                for date, amount in zip(
+                    daily["time"],
+                    daily["precipitation_sum"]
+                )
+                if date < today
+            ][-7:]
+
+            future_rainfall = [
+                amount
+                for date, amount in zip(
+                    daily["time"],
+                    daily["precipitation_sum"]
+                )
+                if date > today
+            ][:3]
+
+            temperature = float(current["temperature_2m"])
+            humidity = float(current["relative_humidity_2m"])
+
+            rainfall_7d = round(
+                sum(x or 0 for x in past_rainfall), 2
+            )
+
+            rainfall_3d = round(
+                sum(x or 0 for x in future_rainfall), 2
+            )
+
+            weather_time = datetime.fromisoformat(
+                current["time"]
+            )
+
+            source_tag = (
+                "LIVE_WEATHER_"
+                + weather_time.strftime("%Y%m%d_%H%M")
+            )
+        
         # ---------------------------------------------
         # 2. CONNECT TO DATABASE
         # ---------------------------------------------
