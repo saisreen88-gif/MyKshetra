@@ -1,5 +1,5 @@
 const API_BASE_URL = "https://mykshetra.onrender.com";
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = "https://mykshetra.onrender.com";
 let fieldRecords = [];
 let filteredFieldRecords = [];
 
@@ -26,6 +26,7 @@ function escapeHTML(value) {
         '"': "&quot;",
         "'": "&#39;"
     })[char]);
+    
 }
 
 function updateLastUpdated(timestamp) {
