@@ -1345,29 +1345,7 @@ def refresh_weather_predictions(district: str):
                 + weather_time.strftime("%Y%m%d_%H%M")
             )
         
-        # ---------------------------------------------
-        # 2. CONNECT TO DATABASE
-        # ---------------------------------------------
-
-        db = get_db_connection()
-        cursor = db.cursor(dictionary=True)
-
-        cursor.execute("""
-            SELECT district_id
-            FROM Districts
-            WHERE district_name = %s
-        """, (district,))
-
-        district_record = cursor.fetchone()
-
-        if not district_record:
-            raise HTTPException(
-                status_code=404,
-                detail="District not found"
-            )
-
-        district_id = district_record["district_id"]
-
+    
         # ---------------------------------------------
         # 3. GET LATEST OBSERVATION FOR EACH FIELD
         # ---------------------------------------------
@@ -1444,23 +1422,21 @@ def refresh_weather_predictions(district: str):
         ]
         
         if not new_fields:
-            refresh_timestamp = datetime.now(
-                ZoneInfo("Asia/Kolkata")
-            ).isoformat(timespec="minutes")
+            
 
             return {
-                "message": "This weather snapshot has already been processed.",
-                "district": district,
-                "processed_fields": 0,
-                "skipped_fields": len(fields),
-                "refreshed_at": refresh_timestamp,
-                "weather": {
-                    "temperature": temperature,
-                    "humidity": humidity,
-                    "rainfall_last_7d": rainfall_7d,
-                    "rainfall_forecast_3d": rainfall_3d
-                }
-            }
+    "message": "This weather snapshot has already been processed.",
+    "district": district,
+    "updated": False,
+    "processed_fields": 0,
+    "skipped_fields": len(fields),
+    "weather": {
+        "temperature": temperature,
+        "humidity": humidity,
+        "rainfall_last_7d": rainfall_7d,
+        "rainfall_forecast_3d": rainfall_3d
+    }
+}
 
         # ---------------------------------------------
         # 5. UPDATE WEATHER FEATURES
@@ -1590,13 +1566,15 @@ def refresh_weather_predictions(district: str):
             processed_count += 1
 
         db.commit()
+
         refresh_timestamp = datetime.now(
             ZoneInfo("Asia/Kolkata")
         ).isoformat(timespec="minutes")
 
         return {
             "message": "Weather-based predictions updated successfully",
-            "refreshed_at": refresh_timestamp,
+            "updated": processed_count > 0,
+            "refreshed_at": refresh_timestamp if processed_count > 0 else None,
             "district": district,
             "processed_fields": processed_count,
             "skipped_fields": len(fields) - processed_count,
@@ -1607,7 +1585,6 @@ def refresh_weather_predictions(district: str):
                 "rainfall_forecast_3d": rainfall_3d
             }
         }
-
     except HTTPException:
         if db and db.is_connected():
             db.rollback()

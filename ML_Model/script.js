@@ -1283,9 +1283,13 @@ async function changeDistrict(district) {
     // Ignore an outdated district selection.
     if (requestId !== districtRequestId) return;
 
-    if (refreshResult && refreshResult.refreshed_at) {
-        updateLastUpdated(refreshResult.refreshed_at);
-    }
+   if (
+    refreshResult &&
+    refreshResult.updated === true &&
+    refreshResult.refreshed_at
+) {
+    updateLastUpdated(refreshResult.refreshed_at);
+}
 
     await Promise.all([
         loadVillageRisk(district),
