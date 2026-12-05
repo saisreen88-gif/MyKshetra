@@ -1422,21 +1422,25 @@ def refresh_weather_predictions(district: str):
         ]
         
         if not new_fields:
-            
 
-            return {
-    "message": "This weather snapshot has already been processed.",
-    "district": district,
-    "updated": False,
-    "processed_fields": 0,
-    "skipped_fields": len(fields),
-    "weather": {
-        "temperature": temperature,
-        "humidity": humidity,
-        "rainfall_last_7d": rainfall_7d,
-        "rainfall_forecast_3d": rainfall_3d
-    }
-}
+            saved_timestamp = cached_weather["observed_at"].isoformat(
+                timespec="minutes"
+            )
+
+        return {
+        "message": "This weather snapshot has already been processed.",
+        "district": district,
+        "updated": False,
+        "refreshed_at": saved_timestamp,
+        "processed_fields": 0,
+        "skipped_fields": len(fields),
+        "weather": {
+            "temperature": temperature,
+            "humidity": humidity,
+            "rainfall_last_7d": rainfall_7d,
+            "rainfall_forecast_3d": rainfall_3d
+        }
+        }
 
         # ---------------------------------------------
         # 5. UPDATE WEATHER FEATURES
