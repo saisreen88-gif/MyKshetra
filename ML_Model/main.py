@@ -1069,6 +1069,7 @@ def dashboard_weather(district: str):
                 o.humidity_pct,
                 o.rainfall_last_7d_mm,
                 o.rainfall_forecast_3d_mm,
+                o.weather_code,
                 o.observed_at
 
             FROM Field_Observations o
@@ -1112,7 +1113,7 @@ def dashboard_weather(district: str):
                 weather["humidity_pct"]
             ),
 
-            "weather_code": None,
+            "weather_code": weather["weather_code"],
 
             "rainfall_last_7d": float(
                 weather["rainfall_last_7d_mm"]
@@ -1208,6 +1209,7 @@ def refresh_weather_predictions(district: str):
                 o.humidity_pct,
                 o.rainfall_last_7d_mm,
                 o.rainfall_forecast_3d_mm,
+                o.weather_code,
                 o.observed_at,
                 o.data_source
 
@@ -1243,7 +1245,8 @@ def refresh_weather_predictions(district: str):
                 cached_weather["temperature_c"],
                 cached_weather["humidity_pct"],
                 cached_weather["rainfall_last_7d_mm"],
-                cached_weather["rainfall_forecast_3d_mm"]
+                cached_weather["rainfall_forecast_3d_mm"],
+                cached_weather["weather_code"]
             ]
 
             if (
@@ -1279,6 +1282,7 @@ def refresh_weather_predictions(district: str):
             )
 
             source_tag = cached_weather["data_source"]
+            weather_code = int(cached_weather["weather_code"])
 
         else:
 
@@ -1289,7 +1293,7 @@ def refresh_weather_predictions(district: str):
                 params={
                     "latitude": location["latitude"],
                     "longitude": location["longitude"],
-                    "current": "temperature_2m,relative_humidity_2m",
+                    "current": "temperature_2m,relative_humidity_2m,weather_code",
                     "daily": "precipitation_sum",
                     "past_days": 7,
                     "forecast_days": 7,
@@ -1327,7 +1331,7 @@ def refresh_weather_predictions(district: str):
 
             temperature = float(current["temperature_2m"])
             humidity = float(current["relative_humidity_2m"])
-
+            weather_code = int(current["weather_code"])
             rainfall_7d = round(
                 sum(x or 0 for x in past_rainfall), 2
             )
@@ -1428,18 +1432,18 @@ def refresh_weather_predictions(district: str):
             )
 
         return {
-        "message": "This weather snapshot has already been processed.",
-        "district": district,
-        "updated": False,
-        "refreshed_at": saved_timestamp,
-        "processed_fields": 0,
-        "skipped_fields": len(fields),
-        "weather": {
-            "temperature": temperature,
-            "humidity": humidity,
-            "rainfall_last_7d": rainfall_7d,
-            "rainfall_forecast_3d": rainfall_3d
-        }
+            "message": "This weather snapshot has already been processed.",
+            "district": district,
+            "updated": False,
+            "refreshed_at": saved_timestamp,
+            "processed_fields": 0,
+            "skipped_fields": len(fields),
+            "weather": {
+                "temperature": temperature,
+                "humidity": humidity,
+                "rainfall_last_7d": rainfall_7d,
+                "rainfall_forecast_3d": rainfall_3d
+            }
         }
 
         # ---------------------------------------------
@@ -1488,7 +1492,8 @@ def refresh_weather_predictions(district: str):
         ] + FEATURES + [
             "water_available_kl",
             "observed_at",
-            "data_source"
+            "data_source",
+            "weather_code"
         ]
 
         insert_observation_sql = f"""
@@ -1540,7 +1545,8 @@ def refresh_weather_predictions(district: str):
             ] + [
                 field["water_available_kl"],
                 now,
-                source_tag
+                source_tag,
+                weather_code
             ]
 
             try:
