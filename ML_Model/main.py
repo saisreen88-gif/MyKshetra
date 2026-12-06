@@ -1323,15 +1323,15 @@ def refresh_weather_predictions(district: str):
 
             if response.status_code == 429:
 
-            weather_retry_after[district] = (
-                datetime.now(ZoneInfo("Asia/Kolkata"))
-                + timedelta(minutes=15)
-            )
+                weather_retry_after[district] = (
+                    datetime.now(ZoneInfo("Asia/Kolkata"))
+                    + timedelta(minutes=15)
+                )
 
-            raise HTTPException(
-                status_code=503,
-                detail="Open-Meteo rate limit reached. Please try again after 15 minutes."
-            )
+                raise HTTPException(
+                    status_code=503,
+                    detail="Open-Meteo rate limit reached. Please try again after 15 minutes."
+                )
 
             response.raise_for_status()
 
