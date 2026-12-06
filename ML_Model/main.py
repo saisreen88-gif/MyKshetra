@@ -90,7 +90,6 @@ class CropInput(BaseModel):
 
     rainfall_last_7d_mm: float
     rainfall_forecast_3d_mm: float
-# REGISTRATION DATA MODEL
 
 
 class FieldActionInput(BaseModel):
@@ -109,14 +108,6 @@ def home():
         "message": "Crop Stress Prediction API is running"
     }
 
-# =====================================================
-# USER REGISTRATION
-# =====================================================
-
-
-# =====================================================
-# USER LOGIN
-# =====================================================
 
 # =====================================================
 # MODEL INFORMATION
@@ -720,7 +711,7 @@ def dashboard_moisture(district: str):
             raise HTTPException(
                 status_code=404,
                 detail="District not found"
-            )
+            ) 
 
         district_id = district_record["district_id"]
 
@@ -1256,7 +1247,7 @@ def refresh_weather_predictions(district: str):
 
                 age = now - cached_weather["observed_at"]
 
-                if timedelta(0) <= age < timedelta(minutes=30):
+                if timedelta(0) <= age < timedelta(hours=2):
                     use_cache = True
 
         # ---------------------------------------------
