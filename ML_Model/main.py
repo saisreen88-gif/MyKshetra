@@ -1022,6 +1022,28 @@ def dashboard_village_risk(district: str):
 # =====================================================
 
 import requests
+def fetch_weatherapi_backup(location):
+
+    api_key = os.getenv("WEATHERAPI_KEY")
+
+    if not api_key:
+        raise ValueError("WeatherAPI key is missing.")
+
+    response = requests.get(
+        "https://api.weatherapi.com/v1/forecast.json",
+        params={
+            "key": api_key,
+            "q": f'{location["latitude"]},{location["longitude"]}',
+            "days": 3,
+            "aqi": "no",
+            "alerts": "no"
+        },
+        timeout=15
+    )
+
+    response.raise_for_status()
+
+    return response.json()
 
 @app.get("/dashboard/weather")
 def dashboard_weather(district: str):
@@ -1291,98 +1313,208 @@ def refresh_weather_predictions(district: str):
             weather_code = int(cached_weather["weather_code"])
 
         else:
-                    # Check whether Open-Meteo is temporarily rate-limiting us
-            retry_time = weather_retry_after[district]
+
+            location = locations[district]
 
             current_time = datetime.now(
                 ZoneInfo("Asia/Kolkata")
             )
 
-            if retry_time and current_time < retry_time:
-                raise HTTPException(
-                    status_code=503,
-                    detail="Weather API is temporarily rate-limited. Please try again later."
+            open_meteo_success = False
+
+            # ---------------------------------------------
+            # TRY OPEN-METEO FIRST
+            # ---------------------------------------------
+
+            retry_time = weather_retry_after[district]
+
+            try:
+
+                # Skip Open-Meteo if it is in cooldown
+                if retry_time and current_time < retry_time:
+                    raise Exception("Open-Meteo is in cooldown.")
+
+                response = requests.get(
+                    "https://api.open-meteo.com/v1/forecast",
+                    params={
+                        "latitude": location["latitude"],
+                        "longitude": location["longitude"],
+                        "current": "temperature_2m,relative_humidity_2m,weather_code",
+                        "daily": "precipitation_sum",
+                        "past_days": 7,
+                        "forecast_days": 7,
+                        "timezone": "Asia/Kolkata"
+                    },
+                    timeout=15
                 )
 
-            location = locations[district]
+                if response.status_code == 429:
 
-            response = requests.get(
-                "https://api.open-meteo.com/v1/forecast",
-                params={
-                    "latitude": location["latitude"],
-                    "longitude": location["longitude"],
-                    "current": "temperature_2m,relative_humidity_2m,weather_code",
-                    "daily": "precipitation_sum",
-                    "past_days": 7,
-                    "forecast_days": 7,
-                    "timezone": "Asia/Kolkata"
-                },
-                timeout=15
-            )
+                    weather_retry_after[district] = (
+                        datetime.now(ZoneInfo("Asia/Kolkata"))
+                        + timedelta(minutes=15)
+                    )
 
-            if response.status_code == 429:
+                    raise Exception("Open-Meteo rate limit reached.")
 
-                weather_retry_after[district] = (
-                    datetime.now(ZoneInfo("Asia/Kolkata"))
-                    + timedelta(minutes=15)
+                response.raise_for_status()
+
+                weather = response.json()
+
+                current = weather["current"]
+                daily = weather["daily"]
+
+                today = current["time"][:10]
+
+                past_rainfall = [
+                    amount
+                    for date, amount in zip(
+                        daily["time"],
+                        daily["precipitation_sum"]
+                    )
+                    if date < today
+                ][-7:]
+
+                future_rainfall = [
+                    amount
+                    for date, amount in zip(
+                        daily["time"],
+                        daily["precipitation_sum"]
+                    )
+                    if date > today
+                ][:3]
+
+                if len(past_rainfall) < 7 or len(future_rainfall) < 3:
+                    raise ValueError("Open-Meteo returned incomplete rainfall data.")
+
+                temperature = float(current["temperature_2m"])
+                humidity = float(current["relative_humidity_2m"])
+                weather_code = int(current["weather_code"])
+
+                rainfall_7d = round(
+                    sum(x or 0 for x in past_rainfall), 2
                 )
 
-                raise HTTPException(
-                    status_code=503,
-                    detail="Open-Meteo rate limit reached. Please try again after 15 minutes."
+                rainfall_3d = round(
+                    sum(x or 0 for x in future_rainfall), 2
                 )
 
-            response.raise_for_status()
-
-            # Clear cooldown after successful response
-            weather_retry_after[district] = None
-
-            weather = response.json()
-
-            current = weather["current"]
-            daily = weather["daily"]
-
-            today = current["time"][:10]
-
-            past_rainfall = [
-                amount
-                for date, amount in zip(
-                    daily["time"],
-                    daily["precipitation_sum"]
+                weather_time = datetime.fromisoformat(
+                    current["time"]
                 )
-                if date < today
-            ][-7:]
 
-            future_rainfall = [
-                amount
-                for date, amount in zip(
-                    daily["time"],
-                    daily["precipitation_sum"]
+                source_tag = (
+                    "LIVE_WEATHER_"
+                    + weather_time.strftime("%Y%m%d_%H%M")
                 )
-                if date > today
-            ][:3]
 
-            temperature = float(current["temperature_2m"])
-            humidity = float(current["relative_humidity_2m"])
-            weather_code = int(current["weather_code"])
-            rainfall_7d = round(
-                sum(x or 0 for x in past_rainfall), 2
-            )
+                weather_retry_after[district] = None
 
-            rainfall_3d = round(
-                sum(x or 0 for x in future_rainfall), 2
-            )
+                open_meteo_success = True
+                print("Open-Meteo successful.")
+            except Exception as open_meteo_error:
 
-            weather_time = datetime.fromisoformat(
-                current["time"]
-            )
+                print(
+                    "Open-Meteo failed. Trying WeatherAPI:",
+                    str(open_meteo_error)
+                )
 
-            source_tag = (
-                "LIVE_WEATHER_"
-                + weather_time.strftime("%Y%m%d_%H%M")
-            )
-        
-    
+            # ---------------------------------------------
+            # WEATHERAPI BACKUP
+            # ---------------------------------------------
+
+            if not open_meteo_success:
+
+                try:
+
+                    # Use previously saved 7-day rainfall
+                    if (
+                        not cached_weather
+                        or cached_weather["rainfall_last_7d_mm"] is None
+                    ):
+                        raise ValueError(
+                            "No saved 7-day rainfall data is available. "
+                            "Cannot generate predictions safely."
+                        )
+
+                    rainfall_7d = float(
+                        cached_weather["rainfall_last_7d_mm"]
+                    )
+
+                    backup_weather = fetch_weatherapi_backup(location)
+
+                    backup_current = backup_weather["current"]
+
+                    forecast_days = backup_weather["forecast"]["forecastday"]
+
+                    if len(forecast_days) < 3:
+                        raise ValueError(
+                            "WeatherAPI returned incomplete forecast data."
+                        )
+
+                    temperature = float(
+                        backup_current["temp_c"]
+                    )
+
+                    humidity = float(
+                        backup_current["humidity"]
+                    )
+
+                    # WeatherAPI condition code is different from WMO.
+                    # Convert common conditions to approximate WMO codes.
+                    condition_code = backup_current["condition"]["code"]
+
+                    if condition_code == 1000:
+                        weather_code = 0
+                    elif condition_code == 1003:
+                        weather_code = 2
+                    elif condition_code in [1006, 1009]:
+                        weather_code = 3
+                    elif condition_code in [1030, 1135, 1147]:
+                        weather_code = 45
+                    elif condition_code in [1087, 1273, 1276, 1279, 1282]:
+                        weather_code = 95
+                    elif condition_code in [1063, 1150, 1153, 1180, 1183]:
+                        weather_code = 61
+                    elif condition_code in [1186, 1189, 1192, 1195]:
+                        weather_code = 63
+                    elif condition_code in [1210, 1213, 1216, 1219, 1222, 1225]:
+                        weather_code = 71
+                    else:
+                        weather_code = 3
+
+                    # WeatherAPI free forecast gives today + next two days.
+                    # Sum the three available daily rainfall values.
+                    rainfall_3d = round(
+                        sum(
+                            float(day["day"]["totalprecip_mm"])
+                            for day in forecast_days[:3]
+                        ),
+                        2
+                    )
+
+                    weather_time = datetime.strptime(
+                        backup_current["last_updated"],
+                        "%Y-%m-%d %H:%M"
+                    )
+
+                    source_tag = (
+                        "LIVE_WEATHER_API_"
+                        + weather_time.strftime("%Y%m%d_%H%M")
+                    )
+
+                    print("WeatherAPI backup successful.")
+
+                except Exception as backup_error:
+
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            "Both weather providers failed. "
+                            "Previous saved data was preserved. "
+                            + str(backup_error)
+                        )
+                    )
         # ---------------------------------------------
         # 3. GET LATEST OBSERVATION FOR EACH FIELD
         # ---------------------------------------------

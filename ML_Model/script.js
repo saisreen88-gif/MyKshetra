@@ -1243,7 +1243,8 @@ document.addEventListener("keydown", event => {
 // --------------------------------------------------
 
 async function changeDistrict(district) {
-
+     
+    updateLastUpdated(new Date().toISOString());
     const requestId = ++districtRequestId;
 
     let refreshResult = null;
