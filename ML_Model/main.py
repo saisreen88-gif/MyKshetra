@@ -17,12 +17,6 @@ from threading import Lock
 
 load_dotenv()
 
-
-
-
-
-
-
 # =====================================================
 # APP INITIALIZATION
 # =====================================================
@@ -56,7 +50,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 bundle = joblib.load(
     os.path.join(BASE_DIR, "crop_stress_model.pkl")
-)
+) 
+# os.path.join: It combines the directory and filename to create the complete file path.
 
 model = bundle["model"]
 FEATURES = bundle["features"]
