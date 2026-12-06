@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from mysql.connector.errors import IntegrityError
 
-from datetime import datetime
 from zoneinfo import ZoneInfo
 import requests
 from dotenv import load_dotenv
