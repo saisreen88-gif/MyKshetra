@@ -65,13 +65,14 @@ header {
 }
 .logo h1 {
     font-size: 34px;
-    color: #114627;
+    color: #0b2f1a;
     letter-spacing: 1px;
 }
 
 .logo p {
     font-size: 13px;
     margin-top: 5px;
+    color :#000000;
 }
 
 .location-box {
@@ -938,7 +939,7 @@ tr:hover td {
 footer {
     text-align: center;
     padding: 20px;
-    color: #829087;
+    color: #000000;
     font-size: 12px;
 }
 
