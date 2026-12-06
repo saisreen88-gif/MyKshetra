@@ -1165,10 +1165,10 @@ def refresh_weather_predictions(district: str):
     }
 
     if district not in locations:
-    raise HTTPException(
-        status_code=404,
-        detail="District not supported"
-    )
+        raise HTTPException(
+            status_code=404,
+            detail="District not supported"
+        )
 
     # Allow only one weather refresh at a time
     if not weather_refresh_lock.acquire(timeout=30):
@@ -1177,7 +1177,6 @@ def refresh_weather_predictions(district: str):
             detail="Another weather refresh is in progress. Please try again."
         )
 
-    
     try:
 
         # ---------------------------------------------
