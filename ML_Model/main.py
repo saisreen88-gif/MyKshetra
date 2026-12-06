@@ -1427,25 +1427,29 @@ def refresh_weather_predictions(district: str):
         
         if not new_fields:
 
-            saved_timestamp = cached_weather["observed_at"].isoformat(
-                timespec="minutes"
-            )
+            if cached_weather and cached_weather["observed_at"]:
+                saved_timestamp = cached_weather["observed_at"].isoformat(
+                    timespec="minutes"
+                )
+            else:
+                saved_timestamp = datetime.now(
+                    ZoneInfo("Asia/Kolkata")
+                ).isoformat(timespec="minutes")
 
-        return {
-            "message": "This weather snapshot has already been processed.",
-            "district": district,
-            "updated": False,
-            "refreshed_at": saved_timestamp,
-            "processed_fields": 0,
-            "skipped_fields": len(fields),
-            "weather": {
-                "temperature": temperature,
-                "humidity": humidity,
-                "rainfall_last_7d": rainfall_7d,
-                "rainfall_forecast_3d": rainfall_3d
+            return {
+                "message": "This weather snapshot has already been processed.",
+                "district": district,
+                "updated": False,
+                "refreshed_at": saved_timestamp,
+                "processed_fields": 0,
+                "skipped_fields": len(fields),
+                "weather": {
+                    "temperature": temperature,
+                    "humidity": humidity,
+                    "rainfall_last_7d": rainfall_7d,
+                    "rainfall_forecast_3d": rainfall_3d
+                }
             }
-        }
-
         # ---------------------------------------------
         # 5. UPDATE WEATHER FEATURES
         # ---------------------------------------------
