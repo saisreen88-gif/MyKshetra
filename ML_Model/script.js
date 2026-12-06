@@ -1244,7 +1244,7 @@ document.addEventListener("keydown", event => {
 
 async function changeDistrict(district) {
      
-    updateLastUpdated(new Date().toISOString());
+    
     const requestId = ++districtRequestId;
 
     let refreshResult = null;
@@ -1538,10 +1538,7 @@ async function loadWeather(district) {
                 ? `Weather data updated: ${data.last_updated}`
                 : "Weather data loaded.";
 
-        // Update dashboard Last Updated timestamp
-        if (data.last_updated) {
-            updateLastUpdated(data.last_updated);
-        }
+       
 
     } catch (error) {
 
