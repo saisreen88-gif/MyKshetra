@@ -1537,6 +1537,11 @@ async function loadWeather(district) {
                 ? `Weather data updated: ${data.last_updated}`
                 : "Weather data loaded.";
 
+        // Update dashboard Last Updated timestamp
+        if (data.last_updated) {
+            updateLastUpdated(data.last_updated);
+        }
+
     } catch (error) {
 
         if (requestId !== weatherRequestId) return;
