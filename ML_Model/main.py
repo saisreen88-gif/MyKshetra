@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import requests
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
+from threading import Lock
 
 load_dotenv()
 
@@ -28,6 +29,13 @@ load_dotenv()
 # =====================================================
 
 app = FastAPI(title="KSHETRA Crop Stress Prediction")
+# Prevent repeated weather API requests
+weather_refresh_lock = Lock()
+
+weather_retry_after = {
+    "Hyderabad": None,
+    "Rangareddy": None
+}
 
 app.add_middleware(
     CORSMiddleware,
@@ -1157,11 +1165,19 @@ def refresh_weather_predictions(district: str):
     }
 
     if district not in locations:
+    raise HTTPException(
+        status_code=404,
+        detail="District not supported"
+    )
+
+    # Allow only one weather refresh at a time
+    if not weather_refresh_lock.acquire(timeout=30):
         raise HTTPException(
-            status_code=404,
-            detail="District not supported"
+            status_code=503,
+            detail="Another weather refresh is in progress. Please try again."
         )
 
+    
     try:
 
         # ---------------------------------------------
@@ -1276,6 +1292,18 @@ def refresh_weather_predictions(district: str):
             weather_code = int(cached_weather["weather_code"])
 
         else:
+                    # Check whether Open-Meteo is temporarily rate-limiting us
+            retry_time = weather_retry_after[district]
+
+            current_time = datetime.now(
+                ZoneInfo("Asia/Kolkata")
+            )
+
+            if retry_time and current_time < retry_time:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Weather API is temporarily rate-limited. Please try again later."
+                )
 
             location = locations[district]
 
@@ -1293,7 +1321,22 @@ def refresh_weather_predictions(district: str):
                 timeout=15
             )
 
+            if response.status_code == 429:
+
+            weather_retry_after[district] = (
+                datetime.now(ZoneInfo("Asia/Kolkata"))
+                + timedelta(minutes=15)
+            )
+
+            raise HTTPException(
+                status_code=503,
+                detail="Open-Meteo rate limit reached. Please try again after 15 minutes."
+            )
+
             response.raise_for_status()
+
+            # Clear cooldown after successful response
+            weather_retry_after[district] = None
 
             weather = response.json()
 
@@ -1612,3 +1655,4 @@ def refresh_weather_predictions(district: str):
 
         if db and db.is_connected():
             db.close()
+        weather_refresh_lock.release()
