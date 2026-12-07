@@ -48,6 +48,14 @@
 
     <button class="refresh-btn" onclick="refreshDashboard()">⟳</button>
 </div>
+<button id="logoutBtn">Logout</button>
+<script>
+    const loggedInUser = localStorage.getItem("loggedInUser");
+
+    if (!loggedInUser) {
+        window.location.replace("login.html");
+    }
+</script>
 </header>
 
 <!-- SUMMARY -->
@@ -345,5 +353,6 @@ placeholder="🔍 Search fields..."
 </div>
 
 <script src="script.js"></script>
+
 </body>
 </html>

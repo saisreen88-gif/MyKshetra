@@ -1889,3 +1889,11 @@ function changeLanguage(language) {
     }
 
 }
+
+document.getElementById("logoutBtn").addEventListener("click", function() {
+
+    localStorage.removeItem("loggedInUser");
+
+    window.location.replace("login.html");
+
+});

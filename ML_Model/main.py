@@ -72,6 +72,15 @@ def get_db_connection():
         database=os.getenv("DB_NAME", "kshetra"),
         ssl_disabled=False
     )
+class SignupInput(BaseModel):
+    name: str
+    email: str
+    password: str
+
+
+class LoginInput(BaseModel):
+    email: str
+    password: str
 @app.post("/auth/signup")
 def signup(user: SignupInput):
 
@@ -205,15 +214,7 @@ class FieldActionInput(BaseModel):
     action_type: str
     remarks: str = ""
 
-class SignupInput(BaseModel):
-    name: str
-    email: str
-    password: str
 
-
-class LoginInput(BaseModel):
-    email: str
-    password: str
 # =====================================================
 # HOME ENDPOINT
 # =====================================================
