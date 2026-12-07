@@ -10,3 +10,4 @@ bcrypt
 python-jose[cryptography]
 requests
 python-dotenv
+bcrypt

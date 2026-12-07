@@ -14,6 +14,7 @@ import requests
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
 from threading import Lock
+import bcrypt
 
 load_dotenv()
 
@@ -71,7 +72,112 @@ def get_db_connection():
         database=os.getenv("DB_NAME", "kshetra"),
         ssl_disabled=False
     )
+@app.post("/auth/signup")
+def signup(user: SignupInput):
 
+    name = user.name.strip()
+    email = user.email.strip().lower()
+    password = user.password
+
+    if not name or not email or not password:
+        raise HTTPException(
+            status_code=400,
+            detail="All fields are required"
+        )
+
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least 8 characters"
+        )
+
+    hashed_password = bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
+
+    db = get_db_connection()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute(
+            "SELECT user_id FROM users WHERE email = %s",
+            (email,)
+        )
+
+        if cursor.fetchone():
+            raise HTTPException(
+                status_code=409,
+                detail="Email already registered"
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO users (name, email, password_hash)
+            VALUES (%s, %s, %s)
+            """,
+            (name, email, hashed_password)
+        )
+
+        db.commit()
+
+        return {
+            "message": "Account created successfully",
+            "user_id": cursor.lastrowid
+        }
+
+    finally:
+        cursor.close()
+        db.close()
+
+@app.post("/auth/login")
+def login(user: LoginInput):
+
+    email = user.email.strip().lower()
+    password = user.password
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute(
+            """
+            SELECT user_id, name, email, password_hash
+            FROM users
+            WHERE email = %s
+            """,
+            (email,)
+        )
+
+        existing_user = cursor.fetchone()
+
+        if not existing_user:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password"
+            )
+
+        password_matches = bcrypt.checkpw(
+            password.encode("utf-8"),
+            existing_user["password_hash"].encode("utf-8")
+        )
+
+        if not password_matches:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password"
+            )
+
+        return {
+            "message": "Login successful",
+            "user_id": existing_user["user_id"],
+            "name": existing_user["name"],
+            "email": existing_user["email"]
+        }
+
+    finally:
+        cursor.close()
+        db.close()
 # =====================================================
 # INPUT DATA MODEL
 # =====================================================
@@ -98,6 +204,16 @@ class FieldActionInput(BaseModel):
     field_id: str
     action_type: str
     remarks: str = ""
+
+class SignupInput(BaseModel):
+    name: str
+    email: str
+    password: str
+
+
+class LoginInput(BaseModel):
+    email: str
+    password: str
 # =====================================================
 # HOME ENDPOINT
 # =====================================================
