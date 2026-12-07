@@ -29,26 +29,7 @@ function escapeHTML(value) {
     
 }
 
-function updateLastUpdated(timestamp) {
-    if (!timestamp) return;
 
-    const date = new Date(timestamp);
-
-    if (isNaN(date.getTime())) return;
-
-    const formatted = date.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata"
-    });
-
-    document.getElementById("lastUpdatedTime").textContent =
-        formatted.replace(",", " ·");
-}
 
 function formatNumber(value, decimals = 1) {
     if (value === null || value === undefined || value === "") {
@@ -1243,17 +1224,13 @@ document.addEventListener("keydown", event => {
 // --------------------------------------------------
 
 async function changeDistrict(district) {
-     
-    
-    const requestId = ++districtRequestId;
 
-    let refreshResult = null;
+    const requestId = ++districtRequestId;
 
     document.getElementById("locationInput").value =
         district + ", Telangana";
 
     try {
-
         const response = await fetch(
             `${API_BASE_URL}/dashboard/refresh-predictions?district=${encodeURIComponent(district)}`,
             {
@@ -1270,9 +1247,7 @@ async function changeDistrict(district) {
             );
         }
 
-        refreshResult = await response.json();
-
-        console.log("Prediction refresh result:", refreshResult);
+        await response.json();
 
     } catch (error) {
 
@@ -1281,15 +1256,7 @@ async function changeDistrict(district) {
         // Continue loading saved data if refresh fails.
     }
 
-    // Ignore an outdated district selection.
     if (requestId !== districtRequestId) return;
-
-    if (
-        refreshResult &&
-        refreshResult.refreshed_at
-    ) {
-        updateLastUpdated(refreshResult.refreshed_at);
-    }
 
     await Promise.all([
         loadVillageRisk(district),
@@ -1299,7 +1266,6 @@ async function changeDistrict(district) {
         loadWaterAvailability(district)
     ]);
 }
-
 // --------------------------------------------------
 // LOCATION SEARCH - DEMO ONLY
 // --------------------------------------------------
@@ -1647,7 +1613,7 @@ const translations = {
         waterMessage: "Water figures are based on recorded field data. Monitor high-risk fields to guide irrigation priorities.",
         currentLocation: "Current Location",
         useLocation: "◎ Use My Location",
-        lastUpdated: "Last Updated",
+        
         riskChange: "Risk Change",
         soilMoistureColumn: "Soil Moisture (%)",
         waterColumn: "Water Available (KL)",
@@ -1729,7 +1695,7 @@ lowAction2: "Maintain efficient water allocation.",
         waterMessage: "నీటి వివరాలు నమోదు చేసిన పొలం డేటా ఆధారంగా ఉంటాయి. అధిక ప్రమాదం ఉన్న పొలాలకు ప్రాధాన్యత ఇవ్వండి.",
         currentLocation: "ప్రస్తుత స్థానం",
         useLocation: "◎ నా స్థానాన్ని ఉపయోగించండి",
-        lastUpdated: "చివరిగా నవీకరించబడింది",
+        
         riskChange: "ప్రమాదంలో మార్పు",
         soilMoistureColumn: "నేల తేమ (%)",
         waterColumn: "అందుబాటులో ఉన్న నీరు (KL)",
@@ -1811,7 +1777,7 @@ lowAction2: "నీటిని సమర్థవంతంగా కేటా�
         waterMessage: "पानी के आँकड़े दर्ज किए गए खेत के डेटा पर आधारित हैं। उच्च जोखिम वाले खेतों को प्राथमिकता दें।",
         currentLocation: "वर्तमान स्थान",
         useLocation: "◎ मेरा स्थान उपयोग करें",
-        lastUpdated: "अंतिम अपडेट",
+        
         riskChange: "जोखिम में बदलाव",
         soilMoistureColumn: "मिट्टी की नमी (%)",
         waterColumn: "उपलब्ध पानी (KL)",
