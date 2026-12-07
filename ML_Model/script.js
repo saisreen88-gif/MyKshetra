@@ -471,7 +471,7 @@ function renderMoistureTrend(trend) {
         </svg>
 
         ${
-            points.len gth === 1
+            points.length === 1
                 ? `<p style="font-size:10px;color:#718078;text-align:center">
                     More historical readings are needed to show a trend.
                    </p>`
