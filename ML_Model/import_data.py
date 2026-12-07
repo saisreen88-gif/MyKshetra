@@ -10,7 +10,7 @@ import os
 db = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="#32@405h",
+    password="DB_PASSWORD",
     database="kshetra"
 )
 
