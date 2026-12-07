@@ -11,3 +11,4 @@ python-jose[cryptography]
 requests
 python-dotenv
 bcrypt
+seaborn

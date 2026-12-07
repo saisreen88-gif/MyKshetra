@@ -28,9 +28,8 @@ import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# ==============================
 # 1. INPUT FEATURES
-# ==============================
+
 
 TEXT_INPUTS = [
     "crop_type",
@@ -52,9 +51,8 @@ NUMBER_INPUTS = [
 FEATURES = TEXT_INPUTS + NUMBER_INPUTS
 TARGET = "stress_risk_level"
 
-# ==============================
 # 2. LOAD DATA
-# ==============================
+
 
 df = pd.read_csv(os.path.join(BASE_DIR, "crop_stress_dataset.csv"))
 
@@ -67,9 +65,9 @@ print("Features:", len(FEATURES))
 print("\nStress distribution:")
 print(y.value_counts())
 
-# ==============================
+
 # 3. TRAIN-TEST SPLIT
-# ==============================
+
 
 X_train, X_test, y_train, y_test = train_test_split(
     X,
@@ -79,9 +77,8 @@ X_train, X_test, y_train, y_test = train_test_split(
     stratify=y
 )
 
-# ==============================
 # 4. PREPROCESSING
-# ==============================
+
 
 text_pipeline = Pipeline([
     ("imputer", SimpleImputer(strategy="most_frequent")),
@@ -97,9 +94,9 @@ preprocessor = ColumnTransformer([
     ("number", number_pipeline, NUMBER_INPUTS)
 ])
 
-# ==============================
+
 # 5. RANDOM FOREST PIPELINE
-# ==============================
+
 
 pipeline = Pipeline([
     ("preprocessing", preprocessor),
@@ -110,9 +107,8 @@ pipeline = Pipeline([
     ))
 ])
 
-# ==============================
 # 6. GRID SEARCH TUNING
-# ==============================
+
 
 param_grid = {
     "classifier__n_estimators": [100, 200, 300],
@@ -143,15 +139,14 @@ print(grid_search.best_params_)
 print("\nBest CV Macro F1:")
 print(round(grid_search.best_score_, 4))
 
-# ==============================
+
 # 7. TEST PREDICTIONS
-# ==============================
+
 
 y_pred = best_model.predict(X_test)
 
-# ==============================
+
 # 8. EVALUATION METRICS
-# ==============================
 
 accuracy = accuracy_score(y_test, y_pred)
 balanced_accuracy = balanced_accuracy_score(y_test, y_pred)
@@ -180,9 +175,8 @@ f1_weighted = f1_score(
     y_test, y_pred, average="weighted", zero_division=0
 )
 
-# ==============================
+
 # 9. PRINT RESULTS
-# ==============================
 
 print("\n========== KSHETRA RESULTS ==========")
 
@@ -198,33 +192,36 @@ print(f"Weighted F1-score  : {f1_weighted:.4f}")
 print("\nClassification Report:")
 print(classification_report(y_test, y_pred, zero_division=0))
 
-# ==============================
+
 # 10. CONFUSION MATRIX
-# ==============================
+
+
+import seaborn as sns
 
 cm = confusion_matrix(y_test, y_pred, labels=best_model.classes_)
 
 plt.figure(figsize=(7, 5))
-plt.imshow(cm, interpolation="nearest")
+
+sns.heatmap(
+    cm,
+    annot=True,
+    fmt="d",
+    cmap="Blues",
+    xticklabels=best_model.classes_,
+    yticklabels=best_model.classes_
+)
+
 plt.title("Crop Stress Confusion Matrix")
 plt.xlabel("Predicted Label")
 plt.ylabel("Actual Label")
 
-plt.xticks(range(len(best_model.classes_)), best_model.classes_)
-plt.yticks(range(len(best_model.classes_)), best_model.classes_)
-
-for i in range(len(cm)):
-    for j in range(len(cm[i])):
-        plt.text(j, i, str(cm[i, j]), ha="center", va="center")
-
-plt.colorbar()
 plt.tight_layout()
 plt.savefig(os.path.join(BASE_DIR, "confusion_matrix.png"))
 plt.show()
 
-# ==============================
+
 # 11. FEATURE IMPORTANCE
-# ==============================
+
 
 classifier = best_model.named_steps["classifier"]
 preprocessor_fitted = best_model.named_steps["preprocessing"]
@@ -251,9 +248,9 @@ plt.tight_layout()
 plt.savefig("feature_importance.png")
 plt.show()
 
-# ==============================
+
 # 12. SAVE ONE PICKLE FILE
-# ==============================
+
 
 # Train final model using entire dataset
 best_model.fit(X, y)
