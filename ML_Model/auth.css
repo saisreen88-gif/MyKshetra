@@ -6,7 +6,12 @@
 
 body {
     font-family: Arial, sans-serif;
-    background: #f0f5ed;
+    background:
+        linear-gradient(
+            rgba(245, 249, 247, 0.45),
+            rgba(245, 249, 247, 0.45)
+        ),
+        url("https://img.freepik.com/premium-photo/beautiful-landscape-fields-greenery-summer-generative-ai_221128-15051.jpg?w=2000");
 }
 
 .auth-container {
